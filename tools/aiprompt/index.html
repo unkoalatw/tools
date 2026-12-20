@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PROMPT // MATRIX - 提示詞矩陣整理器</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icon CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: JetBrains Mono & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        darkBg: '#050505',
+                        darkCard: '#111111',
+                        darkBorder: '#222222',
+                        darkHover: '#1A1A1A',
+                        neonGreen: '#00FF66',
+                        neonCyan: '#00E5FF',
+                        neonYellow: '#FFCC00',
+                        neonRed: '#FF3366'
+                    },
+                    fontFamily: {
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                        sans: ['Inter', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* 強制全局 100% 直角，無視任何圓角設定 */
+        * {
+            border-radius: 0px !important;
+        }
+
+        /* 自訂純直角酷黑滾動條 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #050505;
+            border-left: 1px solid #111111;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #222222;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #00FF66;
+        }
+
+        /* 控制項焦點線條 */
+        input:focus, textarea:focus, select:focus {
+            outline: none !important;
+            border-color: #00FF66 !important;
+            box-shadow: 0 0 0 1px #00FF66 !important;
+        }
+
+        /* 高亮 prompt 變數語法 {var} */
+        .var-highlight {
+            background-color: rgba(0, 229, 255, 0.15);
+            color: #00E5FF;
+            border: 1px solid rgba(0, 229, 255, 0.4);
+            padding: 0px 4px;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="bg-darkBg text-gray-200 font-sans min-h-screen flex flex-col selection:bg-neonGreen selection:text-black">
+
+    <!-- 頂部導覽列 Header -->
+    <header class="bg-darkCard border-b border-darkBorder px-4 py-3 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center space-x-3 w-full sm:w-auto justify-between sm:justify-start">
+                <div class="flex items-center space-x-2">
+                    <div class="w-3 h-3 bg-neonGreen animate-pulse"></div>
+                    <h1 class="text-xl font-bold font-mono tracking-wider text-white">PROMPT <span class="text-neonGreen">//</span> MATRIX</h1>
+                </div>
+                <span class="text-xs font-mono px-2 py-0.5 border border-darkBorder bg-black text-gray-400">v2.5 FLAT</span>
+            </div>
+
+            <!-- GAS 狀態列與控制器 -->
+            <div class="flex items-center space-x-2 w-full sm:w-auto justify-end text-xs font-mono">
+                <button id="gasStatusBtn" onclick="openGasModal()" class="flex items-center space-x-2 border border-darkBorder bg-black px-3 py-1.5 hover:border-gray-500 transition-colors">
+                    <span id="gasStatusDot" class="w-2 h-2 bg-yellow-500 inline-block"></span>
+                    <span id="gasStatusText" class="text-gray-300">檢查同步中...</span>
+                    <i class="fa-solid fa-gear text-gray-500 ml-1"></i>
+                </button>
+
+                <button onclick="openModal()" class="bg-neonGreen text-black font-bold px-4 py-1.5 border border-neonGreen hover:bg-black hover:text-neonGreen transition-all flex items-center space-x-1.5">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>新增提示詞</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主內容區塊 Container -->
+    <main class="max-w-7xl mx-auto px-4 py-6 flex-grow w-full space-y-6">
+        
+        <!-- 搜尋與過濾工具列 -->
+        <div class="bg-darkCard border border-darkBorder p-4 space-y-4">
+            <div class="flex flex-col md:flex-row gap-3">
+                <!-- 關鍵字搜尋框 -->
+                <div class="relative flex-grow">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm"></i>
+                    <input type="text" id="searchInput" oninput="handleSearch()" placeholder="搜尋標題、內容或備註..." class="w-full bg-black border border-darkBorder text-sm text-white pl-9 pr-8 py-2 font-mono">
+                    <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <!-- 分類下拉選單 -->
+                <select id="categoryFilter" onchange="handleFilter()" class="bg-black border border-darkBorder text-sm text-gray-300 px-3 py-2 font-mono min-w-[140px]">
+                    <option value="">所有分類 (ALL)</option>
+                </select>
+
+                <!-- 我的最愛按鈕 -->
+                <button id="favFilterBtn" onclick="toggleFavFilter()" class="border border-darkBorder bg-black px-3 py-2 text-sm text-gray-400 font-mono hover:text-neonYellow flex items-center justify-center space-x-1">
+                    <i class="fa-star fa-regular text-neonYellow"></i>
+                    <span>收藏夾</span>
+                </button>
+
+                <!-- 數據管理與同步選單 -->
+                <div class="flex items-center space-x-2">
+                    <button onclick="syncFromGas(true)" title="強制由 GAS 雲端重新整理" class="border border-darkBorder bg-black px-3 py-2 text-sm text-gray-300 hover:border-neonCyan hover:text-neonCyan">
+                        <i class="fa-solid fa-rotate"></i>
+                    </button>
+                    <button onclick="exportData()" title="匯出 JSON 備份" class="border border-darkBorder bg-black px-3 py-2 text-sm text-gray-300 hover:border-white">
+                        <i class="fa-solid fa-download"></i>
+                    </button>
+                    <button onclick="openImportModal()" title="匯入 JSON 資料" class="border border-darkBorder bg-black px-3 py-2 text-sm text-gray-300 hover:border-white">
+                        <i class="fa-solid fa-upload"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 標籤快速篩選 -->
+            <div id="tagBadgesContainer" class="flex flex-wrap gap-1.5 pt-2 border-t border-darkBorder/50 min-h-[32px] items-center">
+                <span class="text-xs text-gray-500 font-mono mr-1">熱門標籤:</span>
+                <!-- 動態注入標籤 -->
+            </div>
+        </div>
+
+        <!-- 數據統計與提示 Bar -->
+        <div class="flex items-center justify-between text-xs font-mono text-gray-500 border-b border-darkBorder/40 pb-2">
+            <div>
+                顯示數量: <span id="promptCount" class="text-neonGreen font-bold">0</span> 個提示詞
+            </div>
+            <div id="filterInfo" class="text-gray-400"></div>
+        </div>
+
+        <!-- 提示詞 Prompt 卡片展示網格 -->
+        <div id="promptGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <!-- 動態生成 Prompt 卡片 -->
+        </div>
+
+        <!-- 空資料狀態 Empty State -->
+        <div id="emptyState" class="hidden border border-dashed border-darkBorder bg-darkCard/50 p-12 text-center space-y-3">
+            <i class="fa-solid fa-terminal text-4xl text-gray-600"></i>
+            <p class="text-gray-400 font-mono text-sm">尚未建立任何提示詞，或找不到符合條件的項目。</p>
+            <button onclick="openModal()" class="mt-2 bg-black border border-neonGreen text-neonGreen px-4 py-2 font-mono text-xs hover:bg-neonGreen hover:text-black transition-all">
+                + 建立第一個 Prompt
+            </button>
+        </div>
+    </main>
+
+    <!-- MODAL 1: 新增 / 編輯 Prompt modal -->
+    <div id="promptModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-darkCard border border-darkBorder w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl">
+            <!-- Modal Title -->
+            <div class="border-b border-darkBorder px-5 py-3 flex items-center justify-between bg-black">
+                <h3 id="modalTitle" class="text-sm font-mono font-bold text-white flex items-center space-x-2">
+                    <span class="text-neonGreen">&gt;</span>
+                    <span>新增提示詞 (NEW PROMPT)</span>
+                </h3>
+                <button onclick="closeModal()" class="text-gray-500 hover:text-white px-2 py-1">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Modal Content Form -->
+            <form id="promptForm" onsubmit="handleFormSubmit(event)" class="p-5 overflow-y-auto space-y-4 text-xs font-mono flex-grow">
+                <input type="hidden" id="promptId">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-gray-400 mb-1">標題 (Title) *</label>
+                        <input type="text" id="inputTitle" required placeholder="例如: 文章重點摘要器" class="w-full bg-black border border-darkBorder px-3 py-2 text-white">
+                    </div>
+                    <div>
+                        <label class="block text-gray-400 mb-1">分類 (Category)</label>
+                        <input type="text" id="inputCategory" list="categoryDatalist" placeholder="例如: 寫作 / 程式 / 企劃" class="w-full bg-black border border-darkBorder px-3 py-2 text-white">
+                        <datalist id="categoryDatalist"></datalist>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-gray-400 mb-1">
+                        提示詞內容 (Prompt Content) * 
+                        <span class="text-neonCyan text-[11px] ml-1">(支援 <code class="bg-black border border-neonCyan/30 px-1 text-neonCyan">{變數}</code> 格式)</span>
+                    </label>
+                    <textarea id="inputContent" required rows="7" placeholder="請輸入 Prompt 內容...&#10;使用 {role} 或 {topic} 即可在複製時啟用動態參數填寫功能！" class="w-full bg-black border border-darkBorder p-3 text-white font-mono leading-relaxed"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-gray-400 mb-1">標籤 (Tags, 請用逗號分隔)</label>
+                    <input type="text" id="inputTags" placeholder="例如: ChatGPT, 摘要, SEO" class="w-full bg-black border border-darkBorder px-3 py-2 text-white">
+                </div>
+
+                <div>
+                    <label class="block text-gray-400 mb-1">備註說明 (Notes)</label>
+                    <input type="text" id="inputNotes" placeholder="補充說明、建議參數溫度 (Temperature) 等" class="w-full bg-black border border-darkBorder px-3 py-2 text-white">
+                </div>
+
+                <div class="flex items-center space-x-2 pt-2">
+                    <input type="checkbox" id="inputFavorite" class="accent-neonGreen w-4 h-4 bg-black border-darkBorder">
+                    <label for="inputFavorite" class="text-gray-300 cursor-pointer">將此提示詞設為「我的最愛 (Favorite)」</label>
+                </div>
+
+                <div class="border-t border-darkBorder pt-4 flex justify-end space-x-3">
+                    <button type="button" onclick="closeModal()" class="border border-darkBorder px-4 py-2 text-gray-400 hover:text-white bg-black">取消</button>
+                    <button type="submit" class="bg-neonGreen text-black font-bold px-6 py-2 border border-neonGreen hover:bg-black hover:text-neonGreen transition-all">儲存提示詞</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: 動態變數填寫 Modal -->
+    <div id="varModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-darkCard border border-neonCyan/50 w-full max-w-xl max-h-[90vh] flex flex-col shadow-2xl">
+            <div class="border-b border-darkBorder px-5 py-3 flex items-center justify-between bg-black">
+                <h3 class="text-sm font-mono font-bold text-neonCyan flex items-center space-x-2">
+                    <i class="fa-solid fa-sliders"></i>
+                    <span>填寫提示詞變數 (VARIABLE INJECTION)</span>
+                </h3>
+                <button onclick="closeVarModal()" class="text-gray-500 hover:text-white">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4 font-mono text-xs overflow-y-auto flex-grow">
+                <p class="text-gray-400">檢測到此 Prompt 包含參數變數，請填寫下方欄位生成最終提示詞：</p>
+                
+                <!-- 動態注入輸入框 -->
+                <div id="varFieldsContainer" class="space-y-3"></div>
+
+                <!-- 即時預覽結果 -->
+                <div class="pt-2 space-y-1">
+                    <span class="text-gray-400">最終替換結果預覽 (Preview):</span>
+                    <div id="varPreviewText" class="p-3 bg-black border border-darkBorder text-gray-300 whitespace-pre-wrap leading-relaxed max-h-48 overflow-y-auto"></div>
+                </div>
+            </div>
+
+            <div class="border-t border-darkBorder p-4 bg-black flex justify-end space-x-3">
+                <button onclick="closeVarModal()" class="border border-darkBorder px-4 py-2 text-gray-400 hover:text-white">關閉</button>
+                <button onclick="copyGeneratedVarPrompt()" class="bg-neonCyan text-black font-bold px-5 py-2 border border-neonCyan hover:bg-black hover:text-neonCyan transition-all flex items-center space-x-1">
+                    <i class="fa-regular fa-copy"></i>
+                    <span>複製生成結果</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: GAS 雲端設定 Modal -->
+    <div id="gasModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-darkCard border border-darkBorder w-full max-w-lg shadow-2xl">
+            <div class="border-b border-darkBorder px-5 py-3 flex items-center justify-between bg-black">
+                <h3 class="text-sm font-mono font-bold text-white flex items-center space-x-2">
+                    <i class="fa-solid fa-cloud text-neonGreen"></i>
+                    <span>GOOGLE APPS SCRIPT 雲端同步設定</span>
+                </h3>
+                <button onclick="closeGasModal()" class="text-gray-500 hover:text-white">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4 font-mono text-xs">
+                <div>
+                    <label class="block text-gray-400 mb-1">GAS Web App 發布網址 (URL)</label>
+                    <input type="text" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-black border border-darkBorder px-3 py-2 text-white">
+                </div>
+
+                <div class="bg-black/60 border border-darkBorder p-3 space-y-2 text-gray-400 text-[11px] leading-relaxed">
+                    <div class="text-neonYellow font-bold flex items-center space-x-1">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        <span>Failed to fetch 或權限失敗排查說明：</span>
+                    </div>
+                    <ol class="list-decimal list-inside space-y-1">
+                        <li>確認 GAS 部署時將 <strong>「誰有存取權限 (Who has access)」</strong> 設定為 <strong>「所有人 (Anyone)」</strong>。</li>
+                        <li>確保網址結尾為 <code class="text-neonGreen">/exec</code> 而不是 <code class="text-red-400">/dev</code>。</li>
+                        <li>每次修改 Code.gs 必須部署為 <strong>「新版本 (New Version)」</strong>。</li>
+                    </ol>
+                </div>
+
+                <div class="flex space-x-2">
+                    <button onclick="openGasUrlInNewTab()" class="w-full border border-darkBorder bg-black py-2 text-gray-300 hover:border-gray-400 flex items-center justify-center space-x-1">
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                        <span>在新分頁測試網址</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="border-t border-darkBorder p-4 bg-black flex justify-end space-x-3">
+                <button onclick="closeGasModal()" class="border border-darkBorder px-4 py-2 text-gray-400 hover:text-white">取消</button>
+                <button onclick="saveGasUrlConfig()" class="bg-neonGreen text-black font-bold px-5 py-2 border border-neonGreen hover:bg-black hover:text-neonGreen transition-all">測試並儲存連線</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 4: JSON 匯入 Modal -->
+    <div id="importModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-darkCard border border-darkBorder w-full max-w-lg shadow-2xl">
+            <div class="border-b border-darkBorder px-5 py-3 flex items-center justify-between bg-black">
+                <h3 class="text-sm font-mono font-bold text-white">匯入 JSON 提示詞資料</h3>
+                <button onclick="closeImportModal()" class="text-gray-500 hover:text-white">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-3 font-mono text-xs">
+                <p class="text-gray-400">請貼上 JSON 格式的備份內容：</p>
+                <textarea id="importJsonTextarea" rows="8" class="w-full bg-black border border-darkBorder p-3 text-white" placeholder='[{"title":"測試 Prompt","content":"內容..."}]'></textarea>
+            </div>
+            <div class="border-t border-darkBorder p-4 bg-black flex justify-end space-x-3 text-xs font-mono">
+                <button onclick="closeImportModal()" class="border border-darkBorder px-4 py-2 text-gray-400 hover:text-white">取消</button>
+                <button onclick="executeImport()" class="bg-neonGreen text-black font-bold px-5 py-2 border border-neonGreen hover:bg-black hover:text-neonGreen">確認匯入</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部簡單頁尾 Footer -->
+    <footer class="border-t border-darkBorder/40 bg-black py-4 text-center text-xs font-mono text-gray-600 mt-auto">
+        PROMPT MATRIX // DARK FLAT ARCHITECTURE &copy; 2026
+    </footer>
+
+    <!-- 全局 Toast 通知容器 -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+
+    <script>
+        // ==========================================
+        // 全域變數與預設資料設定
+        // ==========================================
+        const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbzKRyoEpWyUwxPxE1cDPr3l6sTQ0Wvye-eERPKZ8dfIwW_tpD0DGqTvZvUuLbtlmJEySQ/exec";
+        
+        let prompts = [];
+        let gasUrl = localStorage.getItem('prompt_matrix_gas_url') || DEFAULT_GAS_URL;
+        let isGasConnected = false;
+        
+        let currentSearchQuery = '';
+        let currentCategoryFilter = '';
+        let currentTagFilter = '';
+        let showOnlyFavorites = false;
+
+        let activeVarPrompt = null;
+        let activeVarMatches = [];
+
+        // 預設範例資料 (當無任何資料時自動初始化)
+        const samplePrompts = [
+            {
+                id: 'p_101',
+                title: '寫作 // 精緻文字潤飾專家',
+                category: '寫作助手',
+                content: '你是一位資深總編輯。請幫我潤飾以下文字，提升流暢度與專業詞彙使用，維持原本主題不變：\n\n【文章內容】：\n{content}\n\n【目標讀者】：{audience}',
+                tags: ['寫作', '潤飾', '內容行銷'],
+                notes: '適合處理部落格文章或社群文案',
+                favorite: true,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString()
+            },
+            {
+                id: 'p_102',
+                title: '程式 // Code Review 與重構建議',
+                category: '程式開發',
+                content: '請作為一位 {language} 專家，檢視以下程式碼。找出潛在的安全漏洞、效能瓶頸，並提供遵守 Clean Code 原則的重構範例：\n\n```{language}\n{code}\n```',
+                tags: ['CodeReview', '重構', '程式優化'],
+                notes: '適用於各種程式語言的程式碼檢查',
+                favorite: false,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString()
+            }
+        ];
+
+        // ==========================================
+        // 生命週期與初始化 Init Functions
+        // ==========================================
+        window.onload = function() {
+            // 初始化 GAS 輸入框
+            document.getElementById('gasUrlInput').value = gasUrl;
+            
+            // 先嘗試從 LocalStorage 載入快取
+            loadLocalCache();
+
+            // 若沒有快取，寫入範例資料
+            if (prompts.length === 0) {
+                prompts = [...samplePrompts];
+                saveLocalCache();
+            }
+
+            renderAll();
+
+            // 自動觸發 GAS 同步與檢查
+            if (gasUrl) {
+                syncFromGas();
+            } else {
+                updateGasBadge(false, '離線 (未設定網址)');
+            }
+        };
+
+        function renderAll() {
+            renderCategories();
+            renderTags();
+            renderPrompts();
+            updateStats();
+            updateCategoryDatalist();
+        }
+
+        // ==========================================
+        // LocalStorage 本地儲存引擎
+        // ==========================================
+        function loadLocalCache() {
+            try {
+                const data = localStorage.getItem('prompt_matrix_data');
+                if (data) {
+                    prompts = JSON.parse(data);
+                }
+            } catch (err) {
+                console.error('LocalStorage 讀取失敗:', err);
+            }
+        }
+
+        function saveLocalCache() {
+            try {
+                localStorage.setItem('prompt_matrix_data', JSON.stringify(prompts));
+            } catch (err) {
+                console.error('LocalStorage 儲存失敗:', err);
+            }
+        }
+
+        // ==========================================
+        // GAS 雲端 API 同步引擎
+        // ==========================================
+        async function syncFromGas(isManual = false) {
+            if (!gasUrl) {
+                updateGasBadge(false, '離線 (未設定網址)');
+                if (isManual) showToast('請先設定 GAS 部署網址', 'error');
+                return;
+            }
+
+            updateGasBadge(false, '雲端連線中...', true);
+            if (isManual) showToast('正在從 GAS 載入資料...', 'info');
+
+            try {
+                // 使用簡化 GET 請求，帶入 redirect: follow
+                const response = await fetch(gasUrl, {
+                    method: 'GET',
+                    redirect: 'follow'
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP 錯誤! 狀態碼: ${response.status}`);
+                }
+
+                const data = await response.json();
+                
+                if (Array.isArray(data)) {
+                    prompts = data;
+                    saveLocalCache();
+                    renderAll();
+                    updateGasBadge(true, 'GAS 雲端已同步');
+                    if (isManual) showToast('雲端同步成功！', 'success');
+                } else if (data && data.status === 'error') {
+                    throw new Error('GAS 後端錯誤: ' + data.message);
+                } else {
+                    throw new Error('伺服器回傳格式不正確');
+                }
+            } catch (err) {
+                console.warn('GAS GET 失敗，切換至本地模式:', err);
+                updateGasBadge(false, '連線失敗 (使用離線資料)');
+                if (isManual) {
+                    showToast('GAS 連線失敗: ' + err.message, 'error');
+                }
+            }
+        }
+
+        async function syncToGas() {
+            if (!gasUrl) return;
+
+            updateGasBadge(false, '雲端同步中...', true);
+
+            try {
+                // 關鍵修正：Content-Type 必須為 text/plain，否則瀏覽器發送 OPTIONS Preflight 會被 GAS 阻擋!
+                const response = await fetch(gasUrl, {
+                    method: 'POST',
+                    mode: 'cors',
+                    headers: {
+                        'Content-Type': 'text/plain;charset=utf-8'
+                    },
+                    body: JSON.stringify(prompts),
+                    redirect: 'follow'
+                });
+
+                const resData = await response.json();
+                if (resData && resData.status === 'success') {
+                    updateGasBadge(true, 'GAS 雲端已同步');
+                    showToast('變更已儲存並同步至 Google 試算表！', 'success');
+                } else {
+                    throw new Error((resData && resData.message) || '未知錯誤');
+                }
+            } catch (err) {
+                console.warn('GAS POST 寫入失敗:', err);
+                updateGasBadge(false, '雲端寫入失敗 (已存本地)');
+                showToast('已儲存至本地，但雲端同步失敗', 'error');
+            }
+        }
+
+        function updateGasBadge(connected, text, isLoading = false) {
+            isGasConnected = connected;
+            const dot = document.getElementById('gasStatusDot');
+            const txt = document.getElementById('gasStatusText');
+
+            txt.innerText = text;
+
+            if (isLoading) {
+                dot.className = "w-2 h-2 bg-neonCyan animate-ping inline-block";
+            } else if (connected) {
+                dot.className = "w-2 h-2 bg-neonGreen inline-block";
+            } else {
+                dot.className = "w-2 h-2 bg-neonYellow inline-block";
+            }
+        }
+
+        function openGasUrlInNewTab() {
+            const url = document.getElementById('gasUrlInput').value.trim() || gasUrl;
+            if (!url) {
+                showToast('請先輸入 GAS 部署網址', 'error');
+                return;
+            }
+            window.open(url, '_blank');
+        }
+
+        // ==========================================
+        // UI 渲染邏輯 Render Engine
+        // ==========================================
+        function getFilteredPrompts() {
+            return prompts.filter(p => {
+                // 關鍵字搜尋
+                if (currentSearchQuery) {
+                    const q = currentSearchQuery.toLowerCase();
+                    const matchTitle = (p.title || '').toLowerCase().includes(q);
+                    const matchContent = (p.content || '').toLowerCase().includes(q);
+                    const matchNotes = (p.notes || '').toLowerCase().includes(q);
+                    const matchTags = (p.tags || []).some(t => t.toLowerCase().includes(q));
+                    if (!matchTitle && !matchContent && !matchNotes && !matchTags) return false;
+                }
+
+                // 分類篩選
+                if (currentCategoryFilter && p.category !== currentCategoryFilter) {
+                    return false;
+                }
+
+                // 標籤篩選
+                if (currentTagFilter && !(p.tags || []).includes(currentTagFilter)) {
+                    return false;
+                }
+
+                // 最愛篩選
+                if (showOnlyFavorites && !p.favorite) {
+                    return false;
+                }
+
+                return true;
+            });
+        }
+
+        function renderPrompts() {
+            const grid = document.getElementById('promptGrid');
+            const emptyState = document.getElementById('emptyState');
+            const filtered = getFilteredPrompts();
+
+            grid.innerHTML = '';
+
+            if (filtered.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            filtered.forEach(p => {
+                const card = document.createElement('div');
+                card.className = "bg-darkCard border border-darkBorder p-4 flex flex-col justify-between hover:border-gray-500 transition-colors group";
+
+                // 高亮內文中的 {變數}
+                const formattedContent = escapeHtml(p.content || '').replace(/\{([^}]+)\}/g, '<span class="var-highlight">{$1}</span>');
+
+                // 檢查是否有變數
+                const hasVars = /\{([^}]+)\}/.test(p.content || '');
+
+                const tagBadges = (p.tags || []).map(t => 
+                    `<span onclick="filterByTag('${escapeJsStr(t)}')" class="cursor-pointer bg-black border border-darkBorder px-1.5 py-0.5 text-[10px] text-gray-400 hover:border-neonCyan hover:text-neonCyan">#${escapeHtml(t)}</span>`
+                ).join(' ');
+
+                card.innerHTML = `
+                    <div class="space-y-3">
+                        <!-- 頂部資訊 Bar -->
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="space-y-1">
+                                <span class="inline-block bg-black border border-darkBorder text-neonGreen text-[10px] px-2 py-0.5 font-mono">
+                                    ${escapeHtml(p.category || '未分類')}
+                                </span>
+                                <h3 class="font-bold text-white text-sm font-mono leading-snug group-hover:text-neonGreen transition-colors">
+                                    ${escapeHtml(p.title)}
+                                </h3>
+                            </div>
+                            <button onclick="toggleFavorite('${p.id}')" class="text-gray-600 hover:text-neonYellow transition-colors p-1 text-sm">
+                                <i class="${p.favorite ? 'fa-solid text-neonYellow' : 'fa-regular'} fa-star"></i>
+                            </button>
+                        </div>
+
+                        <!-- 內容預覽區塊 -->
+                        <div class="bg-black border border-darkBorder p-3 text-xs font-mono text-gray-300 leading-relaxed whitespace-pre-wrap max-h-40 overflow-y-auto">
+                            ${formattedContent}
+                        </div>
+
+                        <!-- 標籤與備註 -->
+                        <div class="space-y-1.5">
+                            ${p.notes ? `<p class="text-[11px] text-gray-500 font-mono"><i class="fa-regular fa-comment-dots mr-1"></i>${escapeHtml(p.notes)}</p>` : ''}
+                            <div class="flex flex-wrap gap-1">${tagBadges}</div>
+                        </div>
+                    </div>
+
+                    <!-- 操作按鈕工具列 -->
+                    <div class="border-t border-darkBorder/60 pt-3 mt-4 flex items-center justify-between gap-2 text-xs font-mono">
+                        <div class="flex items-center space-x-1">
+                            <button onclick="openEditModal('${p.id}')" title="編輯" class="px-2 py-1 bg-black border border-darkBorder text-gray-400 hover:text-white hover:border-gray-400">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <button onclick="deletePrompt('${p.id}')" title="刪除" class="px-2 py-1 bg-black border border-darkBorder text-gray-400 hover:text-neonRed hover:border-neonRed">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+
+                        <div class="flex items-center space-x-2">
+                            ${hasVars ? `
+                                <button onclick="openVarModal('${p.id}')" class="bg-black border border-neonCyan text-neonCyan px-3 py-1 font-bold hover:bg-neonCyan hover:text-black transition-all flex items-center space-x-1">
+                                    <i class="fa-solid fa-sliders"></i>
+                                    <span>帶入變數</span>
+                                </button>
+                            ` : ''}
+                            <button onclick="copyPromptContent('${escapeJsStr(p.content)}')" class="bg-neonGreen text-black font-bold px-3 py-1 border border-neonGreen hover:bg-black hover:text-neonGreen transition-all flex items-center space-x-1">
+                                <i class="fa-regular fa-copy"></i>
+                                <span>複製 Prompt</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                grid.appendChild(card);
+            });
+        }
+
+        // ==========================================
+        // 動態變數注入處理器 (Variable Injection)
+        // ==========================================
+        function openVarModal(id) {
+            const p = prompts.find(x => x.id === id);
+            if (!p) return;
+
+            activeVarPrompt = p;
+            
+            // 抓取不重複的 {變數}
+            const regex = /\{([^}]+)\}/g;
+            let match;
+            const matches = new Set();
+            while ((match = regex.exec(p.content)) !== null) {
+                matches.add(match[1]);
+            }
+
+            activeVarMatches = Array.from(matches);
+
+            const container = document.getElementById('varFieldsContainer');
+            container.innerHTML = '';
+
+            activeVarMatches.forEach(varName => {
+                const div = document.createElement('div');
+                div.innerHTML = `
+                    <label class="block text-neonCyan mb-1">{${escapeHtml(varName)}}</label>
+                    <textarea data-var="${escapeHtml(varName)}" oninput="updateVarPreview()" rows="2" placeholder="輸入 ${escapeHtml(varName)} 的內容..." class="var-input w-full bg-black border border-darkBorder p-2 text-white font-mono"></textarea>
+                `;
+                container.appendChild(div);
+            });
+
+            updateVarPreview();
+            document.getElementById('varModal').classList.remove('hidden');
+        }
+
+        function updateVarPreview() {
+            if (!activeVarPrompt) return;
+
+            let result = activeVarPrompt.content;
+            const inputs = document.querySelectorAll('.var-input');
+
+            inputs.forEach(input => {
+                const varName = input.getAttribute('data-var');
+                const val = input.value || `{${varName}}`;
+                const replaceRegex = new RegExp(`\\{${escapeRegExp(varName)}\\}`, 'g');
+                result = result.replace(replaceRegex, val);
+            });
+
+            document.getElementById('varPreviewText').innerText = result;
+        }
+
+        function copyGeneratedVarPrompt() {
+            const text = document.getElementById('varPreviewText').innerText;
+            copyToClipboard(text);
+            closeVarModal();
+        }
+
+        function closeVarModal() {
+            document.getElementById('varModal').classList.add('hidden');
+            activeVarPrompt = null;
+        }
+
+        // ==========================================
+        // 搜尋與篩選邏輯 Search & Filters
+        // ==========================================
+        function handleSearch() {
+            currentSearchQuery = document.getElementById('searchInput').value.trim();
+            document.getElementById('clearSearchBtn').classList.toggle('hidden', !currentSearchQuery);
+            renderPrompts();
+            updateStats();
+        }
+
+        function clearSearch() {
+            document.getElementById('searchInput').value = '';
+            handleSearch();
+        }
+
+        function handleFilter() {
+            currentCategoryFilter = document.getElementById('categoryFilter').value;
+            renderPrompts();
+            updateStats();
+        }
+
+        function filterByTag(tag) {
+            if (currentTagFilter === tag) {
+                currentTagFilter = '';
+            } else {
+                currentTagFilter = tag;
+            }
+            renderTags();
+            renderPrompts();
+            updateStats();
+        }
+
+        function toggleFavFilter() {
+            showOnlyFavorites = !showOnlyFavorites;
+            const btn = document.getElementById('favFilterBtn');
+            if (showOnlyFavorites) {
+                btn.classList.add('border-neonYellow', 'text-neonYellow', 'bg-neonYellow/10');
+            } else {
+                btn.classList.remove('border-neonYellow', 'text-neonYellow', 'bg-neonYellow/10');
+            }
+            renderPrompts();
+            updateStats();
+        }
+
+        function renderCategories() {
+            const select = document.getElementById('categoryFilter');
+            const categories = Array.from(new Set(prompts.map(p => p.category).filter(Boolean)));
+
+            select.innerHTML = '<option value="">所有分類 (ALL)</option>';
+            categories.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c;
+                opt.innerText = c;
+                select.appendChild(opt);
+            });
+
+            select.value = currentCategoryFilter;
+        }
+
+        function renderTags() {
+            const container = document.getElementById('tagBadgesContainer');
+            const allTags = prompts.flatMap(p => p.tags || []).filter(Boolean);
+            const uniqueTags = Array.from(new Set(allTags));
+
+            // 保留 Leading Label
+            container.innerHTML = '<span class="text-xs text-gray-500 font-mono mr-1">熱門標籤:</span>';
+
+            if (uniqueTags.length === 0) {
+                container.innerHTML += '<span class="text-xs text-gray-600 font-mono">無標籤</span>';
+                return;
+            }
+
+            uniqueTags.forEach(tag => {
+                const isActive = currentTagFilter === tag;
+                const btn = document.createElement('button');
+                btn.onclick = () => filterByTag(tag);
+                btn.className = `text-xs font-mono px-2 py-0.5 border transition-all ${
+                    isActive 
+                        ? 'border-neonCyan bg-neonCyan text-black font-bold' 
+                        : 'border-darkBorder bg-black text-gray-400 hover:border-gray-500'
+                }`;
+                btn.innerText = `#${tag}`;
+                container.appendChild(btn);
+            });
+        }
+
+        function updateCategoryDatalist() {
+            const list = document.getElementById('categoryDatalist');
+            const categories = Array.from(new Set(prompts.map(p => p.category).filter(Boolean)));
+            list.innerHTML = categories.map(c => `<option value="${escapeHtml(c)}">`).join('');
+        }
+
+        function updateStats() {
+            const filtered = getFilteredPrompts();
+            document.getElementById('promptCount').innerText = filtered.length;
+
+            const infoParts = [];
+            if (currentCategoryFilter) infoParts.push(`分類: ${currentCategoryFilter}`);
+            if (currentTagFilter) infoParts.push(`標籤: #${currentTagFilter}`);
+            if (showOnlyFavorites) infoParts.push(`收藏夾`);
+            if (currentSearchQuery) infoParts.push(`搜尋: "${currentSearchQuery}"`);
+
+            document.getElementById('filterInfo').innerText = infoParts.length > 0 ? `[ 條件: ${infoParts.join(' | ')} ]` : '';
+        }
+
+        // ==========================================
+        // CRUD 資料操作 (Create, Update, Delete)
+        // ==========================================
+        function handleFormSubmit(e) {
+            e.preventDefault();
+
+            const id = document.getElementById('promptId').value;
+            const title = document.getElementById('inputTitle').value.trim();
+            const category = document.getElementById('inputCategory').value.trim() || '未分類';
+            const content = document.getElementById('inputContent').value;
+            const tagsStr = document.getElementById('inputTags').value.trim();
+            const notes = document.getElementById('inputNotes').value.trim();
+            const favorite = document.getElementById('inputFavorite').checked;
+
+            const tags = tagsStr ? tagsStr.split(',').map(t => t.trim()).filter(Boolean) : [];
+
+            if (id) {
+                // 編輯 Edit
+                const index = prompts.findIndex(p => p.id === id);
+                if (index !== -1) {
+                    prompts[index] = {
+                        ...prompts[index],
+                        title,
+                        category,
+                        content,
+                        tags,
+                        notes,
+                        favorite,
+                        updatedAt: new Date().toISOString()
+                    };
+                    showToast('提示詞更新成功！', 'success');
+                }
+            } else {
+                // 新增 Create
+                const newPrompt = {
+                    id: 'p_' + Date.now(),
+                    title,
+                    category,
+                    content,
+                    tags,
+                    notes,
+                    favorite,
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString()
+                };
+                prompts.unshift(newPrompt);
+                showToast('已成功新增提示詞！', 'success');
+            }
+
+            saveLocalCache();
+            renderAll();
+            closeModal();
+
+            // 觸發雲端同步
+            syncToGas();
+        }
+
+        function openModal() {
+            document.getElementById('promptForm').reset();
+            document.getElementById('promptId').value = '';
+            document.getElementById('modalTitle').innerText = '> 新增提示詞 (NEW PROMPT)';
+            document.getElementById('promptModal').classList.remove('hidden');
+        }
+
+        function openEditModal(id) {
+            const p = prompts.find(x => x.id === id);
+            if (!p) return;
+
+            document.getElementById('promptId').value = p.id;
+            document.getElementById('inputTitle').value = p.title || '';
+            document.getElementById('inputCategory').value = p.category || '';
+            document.getElementById('inputContent').value = p.content || '';
+            document.getElementById('inputTags').value = (p.tags || []).join(', ');
+            document.getElementById('inputNotes').value = p.notes || '';
+            document.getElementById('inputFavorite').checked = !!p.favorite;
+
+            document.getElementById('modalTitle').innerText = '> 編輯提示詞 (EDIT PROMPT)';
+            document.getElementById('promptModal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('promptModal').classList.add('hidden');
+        }
+
+        function deletePrompt(id) {
+            if (!confirm('確定要刪除此提示詞嗎？刪除後將同步更新雲端。')) return;
+
+            prompts = prompts.filter(p => p.id !== id);
+            saveLocalCache();
+            renderAll();
+            showToast('提示詞已刪除', 'info');
+            syncToGas();
+        }
+
+        function toggleFavorite(id) {
+            const p = prompts.find(x => x.id === id);
+            if (p) {
+                p.favorite = !p.favorite;
+                saveLocalCache();
+                renderPrompts();
+                syncToGas();
+            }
+        }
+
+        // ==========================================
+        // 雲端 GAS 設定視窗
+        // ==========================================
+        function openGasModal() {
+            document.getElementById('gasUrlInput').value = gasUrl;
+            document.getElementById('gasModal').classList.remove('hidden');
+        }
+
+        function closeGasModal() {
+            document.getElementById('gasModal').classList.add('hidden');
+        }
+
+        function saveGasUrlConfig() {
+            const inputUrl = document.getElementById('gasUrlInput').value.trim();
+            gasUrl = inputUrl;
+            localStorage.setItem('prompt_matrix_gas_url', gasUrl);
+            closeGasModal();
+            showToast('GAS 網址已設定，開始同步...', 'info');
+            syncFromGas(true);
+        }
+
+        // ==========================================
+        // 匯入與匯出 JSON (Import / Export)
+        // ==========================================
+        function exportData() {
+            const jsonStr = JSON.stringify(prompts, null, 2);
+            const blob = new Blob([jsonStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `prompt_matrix_backup_${new Date().toISOString().slice(0,10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('已導出 JSON 備份檔案', 'success');
+        }
+
+        function openImportModal() {
+            document.getElementById('importJsonTextarea').value = '';
+            document.getElementById('importModal').classList.remove('hidden');
+        }
+
+        function closeImportModal() {
+            document.getElementById('importModal').classList.add('hidden');
+        }
+
+        function executeImport() {
+            const text = document.getElementById('importJsonTextarea').value.trim();
+            if (!text) return;
+
+            try {
+                const parsed = JSON.parse(text);
+                if (!Array.isArray(parsed)) throw new Error('匯入資料必須為陣列');
+
+                prompts = parsed;
+                saveLocalCache();
+                renderAll();
+                closeImportModal();
+                showToast('JSON 匯入成功！', 'success');
+                syncToGas();
+            } catch (err) {
+                showToast('JSON 格式不正確: ' + err.message, 'error');
+            }
+        }
+
+        // ==========================================
+        // 輔助函式 Helper Functions
+        // ==========================================
+        function copyPromptContent(content) {
+            copyToClipboard(content);
+        }
+
+        function copyToClipboard(text) {
+            const el = document.createElement('textarea');
+            el.value = text;
+            document.body.appendChild(el);
+            el.select();
+            try {
+                document.execCommand('copy');
+                showToast('已複製 Prompt 到剪貼簿！', 'success');
+            } catch (err) {
+                showToast('複製失敗，請手動複製', 'error');
+            }
+            document.body.removeChild(el);
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+
+            let borderColor = 'border-darkBorder';
+            let textColor = 'text-white';
+            let icon = 'fa-circle-info';
+
+            if (type === 'success') {
+                borderColor = 'border-neonGreen';
+                textColor = 'text-neonGreen';
+                icon = 'fa-circle-check';
+            } else if (type === 'error') {
+                borderColor = 'border-neonRed';
+                textColor = 'text-neonRed';
+                icon = 'fa-triangle-exclamation';
+            } else if (type === 'info') {
+                borderColor = 'border-neonCyan';
+                textColor = 'text-neonCyan';
+            }
+
+            toast.className = `bg-black border ${borderColor} p-3 text-xs font-mono ${textColor} shadow-2xl flex items-center space-x-2 pointer-events-auto transition-all transform translate-y-2 opacity-0`;
+            toast.innerHTML = `<i class="fa-solid ${icon}"></i><span>${escapeHtml(message)}</span>`;
+
+            container.appendChild(toast);
+
+            // 動態動畫
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        }
+
+        function escapeJsStr(str) {
+            return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\"').replace(/\n/g, '\\n');
+        }
+
+        function escapeRegExp(string) {
+            return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+    </script>
+</body>
+</html>

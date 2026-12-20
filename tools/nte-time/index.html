@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>伺服器事件與時間管理器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                        // 使用更現代的等寬字體設定
+                        mono: ['JetBrains Mono', 'Fira Code', 'SF Mono', 'ui-monospace', 'monospace']
+                    },
+                    colors: {
+                        zinc: {
+                            850: '#1f2023',
+                            950: '#09090b',
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome for neat icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@200;300;400;700&display=swap');
+
+        body {
+            background-color: #000;
+            color: #ededed;
+        }
+
+        /* Ultra-Premium Glass Card */
+        .glass-card {
+            background: linear-gradient(135deg, rgba(39, 39, 42, 0.4) 0%, rgba(9, 9, 11, 0.6) 100%);
+            backdrop-filter: blur(32px);
+            -webkit-backdrop-filter: blur(32px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-top: 1px solid rgba(255, 255, 255, 0.12); /* Top reflection highlight */
+            box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.5), inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+        }
+
+        /* Ambient Background Glows */
+        .bg-glow-red {
+            background: radial-gradient(circle at 50% 50%, rgba(225, 29, 72, 0.12) 0%, rgba(0,0,0,0) 60%);
+        }
+        .bg-glow-green {
+            background: radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.12) 0%, rgba(0,0,0,0) 60%);
+        }
+        .bg-glow-blue {
+            background: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.12) 0%, rgba(0,0,0,0) 60%);
+        }
+
+        /* Elegant text shadows for the timer */
+        .text-glow-red { text-shadow: 0 0 20px rgba(244, 63, 94, 0.5); }
+        .text-glow-green { text-shadow: 0 0 20px rgba(16, 185, 129, 0.5); }
+        .text-glow-blue { text-shadow: 0 0 20px rgba(56, 189, 248, 0.5); }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #52525b; }
+
+        /* Smooth transition for theme colors */
+        .theme-transition { transition: all 0.8s cubic-bezier(0.4, 0, 0.2, 1); }
+        
+        /* Prevent layout shift for numbers */
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+    </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col relative overflow-x-hidden selection:bg-zinc-800 selection:text-white">
+
+    <!-- Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 hidden opacity-0 transition-opacity duration-300" onclick="closeSidebar()"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed top-0 left-0 h-full w-72 bg-zinc-950/90 backdrop-blur-2xl border-r border-white/5 z-50 transform -translate-x-full transition-transform duration-300 ease-out flex flex-col shadow-2xl">
+        <div class="px-6 py-6 border-b border-white/5 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-300">
+                    <i class="fa-solid fa-list-ul text-xs"></i>
+                </div>
+                <h2 class="text-sm font-medium text-zinc-200">事件清單</h2>
+            </div>
+            <button onclick="closeSidebar()" class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-zinc-900 text-zinc-500 hover:text-white transition-colors">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div class="flex-1 overflow-y-auto py-4 px-4 space-y-2" id="sidebar-event-list">
+            <!-- Dynamic Tabs injected here -->
+        </div>
+    </aside>
+
+    <!-- Ambient Background Layer -->
+    <div id="ambient-bg" class="fixed inset-0 z-0 theme-transition bg-glow-red"></div>
+    <!-- Fine noise overlay for premium texture -->
+    <div class="fixed inset-0 z-0 opacity-[0.03] pointer-events-none" style="background-image: url('data:image/svg+xml,%3Csvg viewBox=%220 0 200 200%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cfilter id=%22noiseFilter%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.65%22 numOctaves=%223%22 stitchTiles=%22stitch%22/%3E%3C/filter%3E%3Crect width=%22100%25%22 height=%22100%25%22 filter=%22url(%23noiseFilter)%22/%3E%3C/svg%3E');"></div>
+
+    <!-- Auto-hiding Minimal Header -->
+    <header id="main-header" class="fixed top-0 left-0 w-full z-40 px-6 py-5 flex items-center justify-between border-b border-white/5 bg-black/40 backdrop-blur-md transform transition-transform duration-500 ease-out shadow-2xl">
+        <div class="flex items-center gap-4">
+            <button onclick="openSidebar()" class="w-10 h-10 flex items-center justify-center rounded-full bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors shadow-lg" title="開啟事件選單">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+            <div class="flex items-center gap-3 hidden sm:flex">
+                <div class="w-8 h-8 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-300">
+                    <i class="fa-solid fa-layer-group text-sm"></i>
+                </div>
+                <h1 class="font-medium text-sm tracking-wide text-zinc-200">事件與時間管理樞紐</h1>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <!-- Sync Status -->
+            <div id="sync-status" class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900/50 border border-zinc-800/80 text-[11px] text-zinc-400">
+                <span id="sync-icon-dot" class="w-1.5 h-1.5 rounded-full bg-zinc-600"></span>
+                <span id="sync-status-text">本機儲存</span>
+            </div>
+
+            <!-- Header Buttons -->
+            <button onclick="toggleFullScreen()" class="w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 rounded-full bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:text-white text-zinc-400 text-xs transition-colors flex items-center justify-center gap-2" title="切換全螢幕">
+                <i id="fullscreen-icon" class="fa-solid fa-expand"></i> <span class="hidden sm:inline">全螢幕</span>
+            </button>
+            <button onclick="openGasModal()" class="px-4 py-1.5 rounded-full bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:text-white text-zinc-400 text-xs transition-colors flex items-center gap-2">
+                <i class="fa-solid fa-cloud"></i> 雲端同步
+            </button>
+            <button onclick="openAddEventModal()" class="px-4 py-1.5 rounded-full bg-zinc-200 hover:bg-white text-black font-medium text-xs transition-colors shadow-[0_0_15px_rgba(255,255,255,0.1)] flex items-center gap-2">
+                <i class="fa-solid fa-plus"></i> 新增
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="relative z-10 flex-1 flex flex-col items-center justify-center w-full px-4 py-12">
+        
+        <div class="w-full max-w-5xl mx-auto flex flex-col items-center">
+            
+            <!-- The Ultra-Modern Timer Card -->
+            <div id="dashboard-hero-card" class="w-full glass-card rounded-[2.5rem] p-8 md:p-14 theme-transition relative overflow-hidden group border-t-white/10">
+                
+                <!-- Top Right Action Buttons (Hover to show on desktop) -->
+                <div class="absolute top-6 right-6 md:top-8 md:right-8 flex items-center gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-300 z-20">
+                    <button onclick="editCurrentEvent()" class="w-10 h-10 flex items-center justify-center rounded-full bg-zinc-900/80 backdrop-blur border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 text-zinc-400 hover:text-white transition-all text-sm shadow-xl" title="編輯事件">
+                        <i class="fa-solid fa-pen"></i>
+                    </button>
+                    <button onclick="confirmDeleteCurrentEvent()" class="w-10 h-10 flex items-center justify-center rounded-full bg-zinc-900/80 backdrop-blur border border-zinc-800 hover:bg-red-950 hover:border-red-900 text-zinc-400 hover:text-red-400 transition-all text-sm shadow-xl" title="刪除事件">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+
+                <!-- Glowing line on top edge -->
+                <div id="card-top-glow" class="absolute top-0 left-1/4 right-1/4 h-[1px] bg-gradient-to-r from-transparent via-rose-500/50 to-transparent theme-transition"></div>
+
+                <div class="flex flex-col items-center text-center">
+                    
+                    <!-- Metadata / Badges -->
+                    <div class="flex items-center gap-3 mb-6">
+                        <span id="display-category" class="px-3 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 text-[11px] font-medium tracking-wider uppercase">
+                            通用事件
+                        </span>
+                        <span id="display-status-badge" class="px-3 py-1 rounded-full bg-rose-950/40 border border-rose-900/50 text-rose-400 text-[11px] font-medium tracking-wider flex items-center gap-1.5 theme-transition">
+                            <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse-slow"></span>
+                            進行中
+                        </span>
+                    </div>
+
+                    <!-- Custom Label & Title -->
+                    <h2 id="display-title" class="text-3xl md:text-4xl font-semibold text-zinc-100 tracking-tight mb-2">
+                        8/19 伺服器開服事件
+                    </h2>
+                    <p id="display-custom-label" class="text-zinc-500 text-sm md:text-base tracking-wide font-light mb-12">
+                        距離開服已經：
+                    </p>
+
+                    <!-- Seamless Digital Clock -->
+                    <div class="flex flex-wrap md:flex-nowrap justify-center items-center md:items-baseline gap-y-6 md:gap-y-0 gap-x-2 sm:gap-x-4 md:gap-x-4 lg:gap-x-6 font-mono select-none w-full">
+                        
+                        <!-- Group 1: Days & Hours -->
+                        <div class="flex items-baseline justify-center gap-2 sm:gap-4 md:gap-4 lg:gap-6">
+                            <!-- Days -->
+                            <div class="flex flex-col items-center">
+                                <span id="time-days" class="text-[14vw] sm:text-7xl md:text-[5rem] lg:text-[7rem] xl:text-[8.5rem] font-light text-white tabular-nums tracking-tighter drop-shadow-[0_0_15px_rgba(255,255,255,0.1)]">00</span>
+                                <span class="text-[9px] sm:text-[10px] lg:text-xs text-zinc-500 font-medium tracking-[0.3em] mt-2 uppercase">Days</span>
+                            </div>
+                            
+                            <span class="text-4xl sm:text-5xl md:text-5xl lg:text-7xl text-zinc-700/60 font-extralight self-start mt-2 sm:mt-4">:</span>
+
+                            <!-- Hours -->
+                            <div class="flex flex-col items-center">
+                                <span id="time-hours" class="text-[14vw] sm:text-7xl md:text-[5rem] lg:text-[7rem] xl:text-[8.5rem] font-light text-white tabular-nums tracking-tighter drop-shadow-[0_0_15px_rgba(255,255,255,0.1)]">00</span>
+                                <span class="text-[9px] sm:text-[10px] lg:text-xs text-zinc-500 font-medium tracking-[0.3em] mt-2 uppercase">Hours</span>
+                            </div>
+                        </div>
+
+                        <!-- Middle Colon (Hidden on mobile wrap, visible on md+) -->
+                        <span class="hidden md:block text-4xl sm:text-5xl md:text-5xl lg:text-7xl text-zinc-700/60 font-extralight self-start mt-2 sm:mt-4">:</span>
+
+                        <!-- Group 2: Minutes & Seconds -->
+                        <div class="flex items-baseline justify-center gap-2 sm:gap-4 md:gap-4 lg:gap-6">
+                            <!-- Minutes -->
+                            <div class="flex flex-col items-center">
+                                <span id="time-minutes" class="text-[14vw] sm:text-7xl md:text-[5rem] lg:text-[7rem] xl:text-[8.5rem] font-light text-white tabular-nums tracking-tighter drop-shadow-[0_0_15px_rgba(255,255,255,0.1)]">00</span>
+                                <span class="text-[9px] sm:text-[10px] lg:text-xs text-zinc-500 font-medium tracking-[0.3em] mt-2 uppercase">Mins</span>
+                            </div>
+
+                            <span class="text-4xl sm:text-5xl md:text-5xl lg:text-7xl text-zinc-700/60 font-extralight self-start mt-2 sm:mt-4">:</span>
+
+                            <!-- Seconds & Milliseconds Combined -->
+                            <div class="flex flex-col items-center">
+                                <div class="flex items-baseline">
+                                    <span id="time-seconds" class="text-[14vw] sm:text-7xl md:text-[5rem] lg:text-[7rem] xl:text-[8.5rem] font-light text-white tabular-nums tracking-tighter drop-shadow-[0_0_15px_rgba(255,255,255,0.1)]">00</span>
+                                    <span class="text-base sm:text-xl md:text-xl lg:text-3xl font-light text-zinc-600/80 ml-1 sm:ml-2">.</span>
+                                    <span id="time-ms" class="text-base sm:text-xl md:text-xl lg:text-3xl font-light tabular-nums tracking-tighter theme-transition drop-shadow-lg">000</span>
+                                </div>
+                                <div class="flex items-center gap-2 sm:gap-3 mt-2">
+                                    <span class="text-[9px] sm:text-[10px] lg:text-xs text-zinc-500 font-medium tracking-[0.3em] uppercase">Secs</span>
+                                    <span id="label-ms" class="text-[8px] sm:text-[9px] lg:text-[10px] font-medium tracking-[0.2em] uppercase theme-transition">MS</span>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- Details Grid Widgets -->
+            <div class="w-full grid grid-cols-2 md:grid-cols-4 gap-4 mt-8">
+                <div class="glass-card rounded-[1.5rem] p-5 flex flex-col items-center text-center relative overflow-hidden group hover:bg-zinc-900/50 transition-colors border-t-white/10">
+                    <i class="fa-solid fa-flag absolute -right-2 -bottom-2 text-[3.5rem] text-zinc-800/20 group-hover:text-zinc-700/30 group-hover:scale-110 transition-all duration-300 -rotate-12"></i>
+                    <span class="text-[10px] text-zinc-400 uppercase tracking-widest mb-1.5 flex items-center gap-1.5 z-10">
+                        <i class="fa-solid fa-play text-zinc-500/80 text-[9px]"></i> 起始時間
+                    </span>
+                    <span id="info-start-time" class="text-[13px] md:text-sm font-mono text-zinc-200 font-medium z-10 tracking-wide">--</span>
+                </div>
+                <div class="glass-card rounded-[1.5rem] p-5 flex flex-col items-center text-center relative overflow-hidden group hover:bg-zinc-900/50 transition-colors border-t-white/10">
+                    <i class="fa-solid fa-flag-checkered absolute -right-2 -bottom-2 text-[3.5rem] text-zinc-800/20 group-hover:text-zinc-700/30 group-hover:scale-110 transition-all duration-300 rotate-12"></i>
+                    <span class="text-[10px] text-zinc-400 uppercase tracking-widest mb-1.5 flex items-center gap-1.5 z-10">
+                        <i class="fa-solid fa-stop text-zinc-500/80 text-[9px]"></i> 結束時間
+                    </span>
+                    <span id="info-end-time" class="text-[13px] md:text-sm font-mono text-zinc-200 font-medium z-10 tracking-wide">--</span>
+                </div>
+                <div class="glass-card rounded-[1.5rem] p-5 flex flex-col items-center text-center relative overflow-hidden group hover:bg-zinc-900/50 transition-colors border-t-white/10">
+                    <i class="fa-regular fa-clock absolute -left-2 -bottom-2 text-[3.5rem] text-zinc-800/20 group-hover:text-zinc-700/30 group-hover:scale-110 transition-all duration-300 rotate-12"></i>
+                    <span class="text-[10px] text-zinc-400 uppercase tracking-widest mb-1.5 z-10">總計分鐘</span>
+                    <span id="stat-total-mins" class="text-sm md:text-base font-mono text-zinc-100 font-semibold z-10 drop-shadow-sm">0</span>
+                </div>
+                <div class="glass-card rounded-[1.5rem] p-5 flex flex-col items-center text-center relative overflow-hidden group hover:bg-zinc-900/50 transition-colors border-t-white/10">
+                    <i class="fa-solid fa-stopwatch absolute -left-2 -bottom-2 text-[3.5rem] text-zinc-800/20 group-hover:text-zinc-700/30 group-hover:scale-110 transition-all duration-300 -rotate-12"></i>
+                    <span class="text-[10px] text-zinc-400 uppercase tracking-widest mb-1.5 z-10">總計秒數</span>
+                    <span id="stat-total-secs" class="text-sm md:text-base font-mono text-zinc-100 font-semibold z-10 drop-shadow-sm">0</span>
+                </div>
+            </div>
+            
+            <div class="w-full mt-4 glass-card rounded-[1.25rem] p-4 text-center border-t-white/5 shadow-inner">
+                <span class="text-xs text-zinc-500"><i class="fa-solid fa-pen-clip mr-1.5"></i>備註：</span>
+                <span id="info-note" class="text-xs text-zinc-300 ml-1 italic tracking-wide">無</span>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Modal: Add/Edit Event -->
+    <div id="event-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-zinc-950 border border-zinc-800 w-full max-w-xl rounded-[2rem] p-8 shadow-2xl relative transform scale-95 transition-transform duration-300 shadow-black/50" id="event-modal-content">
+            <button onclick="closeEventModal()" class="absolute top-6 right-6 w-8 h-8 flex items-center justify-center rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white transition-colors">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <h3 id="modal-heading" class="text-xl font-medium text-white mb-6">新增事件</h3>
+
+            <div class="space-y-5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-500 mb-1.5">事件名稱</label>
+                        <input type="text" id="input-title" placeholder="例如：8/19 伺服器開服" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-zinc-200 focus:outline-none focus:border-zinc-500 focus:ring-1 focus:ring-zinc-500 transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-500 mb-1.5">分類標籤</label>
+                        <input type="text" id="input-category" placeholder="例如：開服, 維護" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-zinc-200 focus:outline-none focus:border-zinc-500 focus:ring-1 focus:ring-zinc-500 transition-all">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-zinc-500 mb-1.5">自訂追蹤標籤 (顯示於大字體上方)</label>
+                    <input type="text" id="input-custom-label" placeholder="例如：距離開服已經：" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-zinc-200 focus:outline-none focus:border-zinc-500 focus:ring-1 focus:ring-zinc-500 transition-all">
+                </div>
+
+                <!-- Quick Control Buttons -->
+                <div class="bg-zinc-900/40 border border-zinc-800/80 rounded-xl p-3 flex flex-wrap items-center justify-center gap-3">
+                    <span class="text-xs text-zinc-500 mr-2">快捷控制:</span>
+                    <button type="button" onclick="quickSetTime('start')" class="px-4 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs transition-colors border border-zinc-700 flex items-center gap-1.5 shadow-sm">
+                        <i class="fa-solid fa-play text-emerald-400"></i> 開始
+                    </button>
+                    <button type="button" onclick="quickSetTime('stop')" class="px-4 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs transition-colors border border-zinc-700 flex items-center gap-1.5 shadow-sm">
+                        <i class="fa-solid fa-pause text-amber-400"></i> 停止
+                    </button>
+                    <button type="button" onclick="quickSetTime('end')" class="px-4 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs transition-colors border border-zinc-700 flex items-center gap-1.5 shadow-sm">
+                        <i class="fa-solid fa-stop text-rose-400"></i> 結束
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-500 mb-1.5">起始時間 (YYYY-MM-DDTHH:mm:ss.sss)</label>
+                        <input type="datetime-local" step="0.001" id="input-start-time" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-zinc-200 focus:outline-none focus:border-zinc-500 focus:ring-1 focus:ring-zinc-500 transition-all font-mono">
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="text-xs font-medium text-zinc-500">結束時間 (選填)</label>
+                            <button type="button" onclick="clearEndTimeInput()" class="text-zinc-500 hover:text-zinc-300 text-[10px] transition-colors">清除</button>
+                        </div>
+                        <input type="datetime-local" step="0.001" id="input-end-time" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-zinc-200 focus:outline-none focus:border-zinc-500 focus:ring-1 focus:ring-zinc-500 transition-all font-mono">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-zinc-500 mb-1.5">備註說明</label>
+                    <textarea id="input-note" rows="2" placeholder="備註紀錄事項..." class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-zinc-200 focus:outline-none focus:border-zinc-500 focus:ring-1 focus:ring-zinc-500 transition-all resize-none"></textarea>
+                </div>
+            </div>
+
+            <div class="mt-8 flex items-center justify-between">
+                <button type="button" onclick="resetToPresetEvent()" class="text-zinc-500 hover:text-zinc-300 text-xs transition-colors">
+                    載入預設範例
+                </button>
+                <div class="flex items-center gap-3">
+                    <button type="button" onclick="closeEventModal()" class="px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 text-sm font-medium transition-colors">取消</button>
+                    <button type="button" onclick="saveEventModal()" class="px-6 py-2.5 rounded-xl bg-zinc-200 hover:bg-white text-black text-sm font-medium transition-colors shadow-lg shadow-white/5">儲存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Confirm Delete -->
+    <div id="delete-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-zinc-950 border border-zinc-800 w-full max-w-sm rounded-[2rem] p-8 shadow-2xl relative transform scale-95 transition-transform duration-300 flex flex-col items-center text-center" id="delete-modal-content">
+            <div class="w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center mb-5 border border-red-500/20">
+                <i class="fa-solid fa-triangle-exclamation text-2xl text-red-500 shadow-sm"></i>
+            </div>
+            <h3 class="text-xl font-medium text-white mb-2 tracking-wide">確認刪除事件？</h3>
+            <p class="text-sm text-zinc-400 mb-8 font-light">此動作刪除後將無法復原，確定要繼續嗎？</p>
+            <div class="flex items-center gap-3 w-full">
+                <button onclick="closeDeleteModal()" class="flex-1 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 text-sm font-medium transition-colors">取消</button>
+                <button onclick="executeDeleteEvent()" class="flex-1 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-medium transition-colors shadow-lg shadow-rose-900/20">確認刪除</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: GAS Settings -->
+    <div id="gas-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-zinc-950 border border-zinc-800 w-full max-w-lg rounded-[2rem] p-8 shadow-2xl relative transform scale-95 transition-transform duration-300" id="gas-modal-content">
+            <button onclick="closeGasModal()" class="absolute top-6 right-6 w-8 h-8 flex items-center justify-center rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white transition-colors">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <h3 class="text-xl font-medium text-white mb-2">雲端同步設定</h3>
+            <p class="text-xs text-zinc-500 mb-6">透過 Google Apps Script 將您的事件自動備份至試算表。</p>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-zinc-500 mb-1.5">Web App URL</label>
+                    <input type="url" id="gas-url-input" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-zinc-200 focus:outline-none focus:border-zinc-500 focus:ring-1 focus:ring-zinc-500 transition-all font-mono">
+                </div>
+                <div class="bg-zinc-900/50 p-4 rounded-xl border border-zinc-800/80 text-[11px] text-zinc-400 leading-relaxed">
+                    預設已帶入您的專屬 URL。儲存後系統將自動於背景雙向同步資料。
+                </div>
+            </div>
+
+            <div class="mt-8 flex items-center justify-end gap-3">
+                <button onclick="closeGasModal()" class="px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 text-sm font-medium transition-colors">取消</button>
+                <button onclick="saveGasSettings()" class="px-6 py-2.5 rounded-xl bg-zinc-200 hover:bg-white text-black text-sm font-medium transition-colors">儲存並同步</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 bg-zinc-900 border border-zinc-700 text-zinc-200 text-sm px-6 py-3 rounded-full shadow-2xl flex items-center gap-3 transition-all duration-300 opacity-0 translate-y-4 pointer-events-none">
+        <i id="toast-icon" class="fa-solid fa-circle-info text-zinc-400 text-sm"></i>
+        <span id="toast-msg">訊息</span>
+    </div>
+
+    <script>
+        // Data & Defaults
+        const DEFAULT_EVENTS = [
+            {
+                id: 'def-1',
+                title: '8/19 伺服器開服事件',
+                customLabel: '距離開服已經：',
+                category: '開服事件',
+                startTime: '2026-08-19T11:00:00.000',
+                endTime: '2026-08-19T12:53:23.520',
+                note: '實際開服紀錄 (1小時 53分 23秒 520毫秒)'
+            }
+        ];
+        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbz06eod4xWHZ9zw84bb5KuyeTrCOE63DlN2WS0V7UIhDgsg-G7TkRAqUGw9Qw74vBmh/exec';
+
+        let events = [];
+        let currentEventId = '';
+        let gasUrl = localStorage.getItem('server_delay_gas_url') || DEFAULT_GAS_URL;
+        let editingEventId = null;
+
+        function initApp() {
+            loadEventsFromLocalStorage();
+            if (events.length === 0) {
+                events = JSON.parse(JSON.stringify(DEFAULT_EVENTS));
+                saveEventsToLocalStorage();
+            }
+            currentEventId = events[0].id;
+            renderEventTabs();
+            renderCurrentEventDashboard();
+
+            if (gasUrl) { syncFromGas(true); } 
+            else { updateSyncStatus('offline', '僅本機'); }
+
+            requestAnimationFrame(timerLoop);
+        }
+
+        // Local Storage
+        function loadEventsFromLocalStorage() {
+            try {
+                const stored = localStorage.getItem('server_events_data');
+                if (stored) events = JSON.parse(stored);
+            } catch (e) { events = []; }
+        }
+        function saveEventsToLocalStorage() {
+            localStorage.setItem('server_events_data', JSON.stringify(events));
+        }
+
+        // Tabs Rendering
+        function renderEventTabs() {
+            const container = document.getElementById('sidebar-event-list');
+            container.innerHTML = '';
+
+            events.forEach(item => {
+                const isSelected = item.id === currentEventId;
+                const btn = document.createElement('button');
+                
+                btn.className = isSelected
+                    ? 'w-full text-left px-5 py-4 rounded-2xl bg-zinc-800/80 text-zinc-100 border border-zinc-700/50 transition-colors shadow-lg shadow-black/20'
+                    : 'w-full text-left px-5 py-4 rounded-2xl bg-transparent text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900/50 transition-colors border border-transparent';
+
+                btn.onclick = () => switchEvent(item.id);
+                
+                btn.innerHTML = `
+                    <div class="font-medium text-[13px] truncate mb-1">${item.title}</div>
+                    <div class="text-[10px] uppercase tracking-widest ${isSelected ? 'text-zinc-400' : 'text-zinc-600'}">${item.category || '通用'}</div>
+                `;
+                container.appendChild(btn);
+            });
+        }
+
+        function switchEvent(id) {
+            currentEventId = id;
+            renderEventTabs();
+            renderCurrentEventDashboard();
+            closeSidebar(); // 切換事件後自動關閉側邊欄
+        }
+
+        // Sidebar Functions
+        function openSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            backdrop.classList.remove('hidden');
+            setTimeout(() => {
+                backdrop.classList.remove('opacity-0');
+                sidebar.classList.remove('-translate-x-full');
+            }, 10);
+        }
+
+        function closeSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            backdrop.classList.add('opacity-0');
+            sidebar.classList.add('-translate-x-full');
+            setTimeout(() => {
+                backdrop.classList.add('hidden');
+            }, 300);
+        }
+
+        function getCurrentEvent() {
+            return events.find(e => e.id === currentEventId) || events[0];
+        }
+
+        // Update Dashboard Info
+        function renderCurrentEventDashboard() {
+            const ev = getCurrentEvent();
+            if (!ev) return;
+
+            document.getElementById('display-title').textContent = ev.title;
+            document.getElementById('display-category').textContent = ev.category || '通用';
+            document.getElementById('display-custom-label').textContent = ev.customLabel || '距離發生已經：';
+            
+            document.getElementById('info-start-time').textContent = formatFullDateTime(ev.startTime);
+            document.getElementById('info-end-time').textContent = ev.endTime ? formatFullDateTime(ev.endTime) : '未設定 (持續累積)';
+            document.getElementById('info-note').textContent = ev.note || '無';
+        }
+
+        // Core Timer Loop
+        function timerLoop() {
+            const ev = getCurrentEvent();
+            if (ev) calculateAndRenderTimer(ev);
+            requestAnimationFrame(timerLoop);
+        }
+
+        function calculateAndRenderTimer(ev) {
+            const now = new Date().getTime();
+            const startMs = new Date(ev.startTime).getTime();
+            const endMs = ev.endTime ? new Date(ev.endTime).getTime() : null;
+
+            let state = 'ongoing';
+            let diff = 0;
+
+            if (startMs > now) {
+                state = 'countdown';
+                diff = startMs - now;
+            } else if (endMs && now >= endMs) {
+                state = 'completed';
+                diff = endMs - startMs;
+            } else {
+                state = 'ongoing';
+                diff = now - startMs;
+            }
+
+            applyThemeAndStatus(state);
+            updateDigits(diff);
+        }
+
+        function applyThemeAndStatus(state) {
+            const ambientBg = document.getElementById('ambient-bg');
+            const cardTopGlow = document.getElementById('card-top-glow');
+            const statusBadge = document.getElementById('display-status-badge');
+            const msDigit = document.getElementById('time-ms');
+            const msLabel = document.getElementById('label-ms');
+            const card = document.getElementById('dashboard-hero-card');
+
+            // Reset classes
+            ambientBg.className = 'fixed inset-0 z-0 theme-transition';
+            msDigit.className = 'text-xl sm:text-2xl md:text-3xl font-light tabular-nums tracking-tighter theme-transition';
+            if(msLabel) msLabel.className = 'text-[10px] sm:text-xs font-medium tracking-[0.2em] uppercase theme-transition';
+            
+            if (state === 'ongoing') {
+                ambientBg.classList.add('bg-glow-red');
+                cardTopGlow.className = 'absolute top-0 left-1/4 right-1/4 h-[1px] bg-gradient-to-r from-transparent via-rose-500/30 to-transparent theme-transition';
+                card.style.boxShadow = '0 0 40px -10px rgba(225, 29, 72, 0.05)';
+                card.style.borderColor = 'rgba(225, 29, 72, 0.15)';
+                
+                statusBadge.className = 'px-3 py-1 rounded-full bg-rose-950/40 border border-rose-900/50 text-rose-400 text-[11px] font-medium tracking-wider flex items-center gap-1.5 theme-transition';
+                statusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse-slow shadow-[0_0_8px_rgba(244,63,94,0.8)]"></span> 進行中`;
+                
+                msDigit.classList.add('text-rose-500');
+                if(msLabel) msLabel.classList.add('text-rose-500/70');
+                
+            } else if (state === 'completed') {
+                ambientBg.classList.add('bg-glow-green');
+                cardTopGlow.className = 'absolute top-0 left-1/4 right-1/4 h-[1px] bg-gradient-to-r from-transparent via-emerald-500/30 to-transparent theme-transition';
+                card.style.boxShadow = '0 0 40px -10px rgba(16, 185, 129, 0.05)';
+                card.style.borderColor = 'rgba(16, 185, 129, 0.15)';
+                
+                statusBadge.className = 'px-3 py-1 rounded-full bg-emerald-950/40 border border-emerald-900/50 text-emerald-400 text-[11px] font-medium tracking-wider flex items-center gap-1.5 theme-transition';
+                statusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]"></span> 已完成`;
+                
+                msDigit.classList.add('text-emerald-500');
+                if(msLabel) msLabel.classList.add('text-emerald-500/70');
+                
+            } else {
+                ambientBg.classList.add('bg-glow-blue');
+                cardTopGlow.className = 'absolute top-0 left-1/4 right-1/4 h-[1px] bg-gradient-to-r from-transparent via-sky-500/30 to-transparent theme-transition';
+                card.style.boxShadow = '0 0 40px -10px rgba(56, 189, 248, 0.05)';
+                card.style.borderColor = 'rgba(56, 189, 248, 0.15)';
+                
+                statusBadge.className = 'px-3 py-1 rounded-full bg-sky-950/40 border border-sky-900/50 text-sky-400 text-[11px] font-medium tracking-wider flex items-center gap-1.5 theme-transition';
+                statusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse-slow shadow-[0_0_8px_rgba(56,189,248,0.8)]"></span> 倒數中`;
+                
+                msDigit.classList.add('text-sky-500');
+                if(msLabel) msLabel.classList.add('text-sky-500/70');
+            }
+        }
+
+        function updateDigits(diffMs) {
+            if (diffMs < 0) diffMs = 0;
+
+            const ms = Math.floor(diffMs % 1000);
+            const totalSecs = Math.floor(diffMs / 1000);
+            const seconds = totalSecs % 60;
+            const totalMins = Math.floor(totalSecs / 60);
+            const minutes = totalMins % 60;
+            const totalHours = Math.floor(totalMins / 60);
+            const hours = totalHours % 24;
+            const days = Math.floor(totalHours / 24);
+
+            document.getElementById('time-days').textContent = padZero(days, 2);
+            document.getElementById('time-hours').textContent = padZero(hours, 2);
+            document.getElementById('time-minutes').textContent = padZero(minutes, 2);
+            document.getElementById('time-seconds').textContent = padZero(seconds, 2);
+            document.getElementById('time-ms').textContent = padZero(ms, 3);
+
+            document.getElementById('stat-total-mins').textContent = totalMins.toLocaleString();
+            document.getElementById('stat-total-secs').textContent = totalSecs.toLocaleString();
+        }
+
+        // Modal Logic
+        function openModal(modalId) {
+            const modal = document.getElementById(modalId);
+            const content = document.getElementById(`${modalId}-content`);
+            modal.classList.remove('hidden');
+            // Small delay for transition
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                content.classList.remove('scale-95');
+            }, 10);
+        }
+
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            const content = document.getElementById(`${modalId}-content`);
+            modal.classList.add('opacity-0');
+            content.classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        function openAddEventModal() {
+            editingEventId = null;
+            document.getElementById('modal-heading').textContent = '新增事件';
+            document.getElementById('input-title').value = '';
+            document.getElementById('input-category').value = '通用事件';
+            document.getElementById('input-custom-label').value = '距離發生已經：';
+            document.getElementById('input-start-time').value = formatISOToInput(new Date().toISOString());
+            document.getElementById('input-end-time').value = '';
+            document.getElementById('input-note').value = '';
+            openModal('event-modal');
+        }
+
+        function editCurrentEvent() {
+            const ev = getCurrentEvent();
+            if (!ev) return;
+            editingEventId = ev.id;
+            document.getElementById('modal-heading').textContent = '編輯事件';
+            document.getElementById('input-title').value = ev.title;
+            document.getElementById('input-category').value = ev.category || '';
+            document.getElementById('input-custom-label').value = ev.customLabel || '距離發生已經：';
+            document.getElementById('input-start-time').value = formatISOToInput(ev.startTime);
+            document.getElementById('input-end-time').value = ev.endTime ? formatISOToInput(ev.endTime) : '';
+            document.getElementById('input-note').value = ev.note || '';
+            openModal('event-modal');
+        }
+
+        function closeEventModal() { closeModal('event-modal'); }
+        function clearEndTimeInput() { document.getElementById('input-end-time').value = ''; }
+
+        function quickSetTime(action) {
+            const now = new Date().toISOString();
+            if (action === 'start') {
+                document.getElementById('input-start-time').value = formatISOToInput(now);
+                document.getElementById('input-end-time').value = '';
+                showToast('已將起始時間設為現在，並清除結束時間');
+            } else if (action === 'stop') {
+                document.getElementById('input-end-time').value = formatISOToInput(now);
+                showToast('已將結束時間設為現在 (暫停計時)');
+            } else if (action === 'end') {
+                document.getElementById('input-end-time').value = formatISOToInput(now);
+                saveEventModal(); 
+            }
+        }
+
+        function saveEventModal() {
+            const title = document.getElementById('input-title').value.trim() || '未命名事件';
+            const category = document.getElementById('input-category').value.trim() || '通用';
+            const customLabel = document.getElementById('input-custom-label').value.trim() || '距離發生已經：';
+            const startTimeInput = document.getElementById('input-start-time').value;
+            const endTimeInput = document.getElementById('input-end-time').value;
+            const note = document.getElementById('input-note').value.trim();
+
+            if (!startTimeInput) return showToast("請設定起始時間！");
+
+            const startTime = new Date(startTimeInput).toISOString();
+            const endTime = endTimeInput ? new Date(endTimeInput).toISOString() : null;
+
+            if (editingEventId) {
+                const idx = events.findIndex(e => e.id === editingEventId);
+                if (idx !== -1) {
+                    events[idx] = { ...events[idx], title, category, customLabel, startTime, endTime, note };
+                }
+            } else {
+                const newEv = {
+                    id: 'ev-' + Date.now(), title, category, customLabel, startTime, endTime, note
+                };
+                events.unshift(newEv);
+                currentEventId = newEv.id;
+            }
+
+            saveEventsToLocalStorage();
+            renderEventTabs();
+            renderCurrentEventDashboard();
+            closeEventModal();
+            showToast("事件已儲存");
+            if (gasUrl) syncToGas();
+        }
+
+        function confirmDeleteCurrentEvent() {
+            if (events.length <= 1) return showToast("至少需保留一個事件！");
+            openModal('delete-modal');
+        }
+
+        function closeDeleteModal() {
+            closeModal('delete-modal');
+        }
+
+        function executeDeleteEvent() {
+            events = events.filter(e => e.id !== currentEventId);
+            currentEventId = events[0].id;
+            saveEventsToLocalStorage();
+            renderEventTabs();
+            renderCurrentEventDashboard();
+            showToast("已刪除事件");
+            if (gasUrl) syncToGas();
+            closeDeleteModal();
+        }
+
+        function resetToPresetEvent() {
+            document.getElementById('input-title').value = '8/19 伺服器開服事件';
+            document.getElementById('input-category').value = '開服事件';
+            document.getElementById('input-custom-label').value = '距離開服已經：';
+            document.getElementById('input-start-time').value = '2026-08-19T11:00:00.000';
+            document.getElementById('input-end-time').value = '2026-08-19T12:53:23.520';
+            document.getElementById('input-note').value = '實際開服紀錄 (1小時 53分 23秒 520毫秒)';
+        }
+
+        // GAS Logic
+        function openGasModal() {
+            document.getElementById('gas-url-input').value = gasUrl;
+            openModal('gas-modal');
+        }
+        function closeGasModal() { closeModal('gas-modal'); }
+
+        function saveGasSettings() {
+            gasUrl = document.getElementById('gas-url-input').value.trim();
+            localStorage.setItem('server_delay_gas_url', gasUrl);
+            closeGasModal();
+            if (gasUrl) syncFromGas();
+            else {
+                updateSyncStatus('offline', '僅本機');
+                showToast("已切換為本機儲存");
+            }
+        }
+
+        function updateSyncStatus(type, msg) {
+            const dot = document.getElementById('sync-icon-dot');
+            const txt = document.getElementById('sync-status-text');
+
+            if (type === 'syncing') {
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse';
+                txt.textContent = msg || '同步中...';
+            } else if (type === 'success') {
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_5px_rgba(16,185,129,0.5)]';
+                txt.textContent = msg || '已同步';
+            } else if (type === 'error') {
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
+                txt.textContent = msg || '同步失敗';
+            } else {
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-zinc-600';
+                txt.textContent = msg || '僅本機';
+            }
+        }
+
+        function syncFromGas(silent = false) {
+            if (!gasUrl) return;
+            updateSyncStatus('syncing');
+            fetch(gasUrl)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.status === 'success' && Array.isArray(data.events) && data.events.length > 0) {
+                        events = data.events;
+                        saveEventsToLocalStorage();
+                        if (!events.some(e => e.id === currentEventId)) currentEventId = events[0].id;
+                        renderEventTabs();
+                        renderCurrentEventDashboard();
+                        updateSyncStatus('success');
+                        if (!silent) showToast("雲端資料已同步");
+                    } else {
+                        syncToGas();
+                    }
+                })
+                .catch(() => updateSyncStatus('error'));
+        }
+
+        function syncToGas() {
+            if (!gasUrl) return;
+            updateSyncStatus('syncing');
+            fetch(gasUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain' },
+                body: JSON.stringify({ action: 'saveAll', events: events })
+            })
+            .then(res => res.json())
+            .then(data => updateSyncStatus(data.status === 'success' ? 'success' : 'error'))
+            .catch(() => updateSyncStatus('error'));
+        }
+
+        // Helpers
+        function padZero(num, len) { return String(num).padStart(len, '0'); }
+        
+        function formatFullDateTime(isoStr) {
+            if (!isoStr) return '--';
+            const d = new Date(isoStr);
+            if (isNaN(d.getTime())) return isoStr;
+            return `${d.getFullYear()}/${padZero(d.getMonth()+1,2)}/${padZero(d.getDate(),2)} ${padZero(d.getHours(),2)}:${padZero(d.getMinutes(),2)}:${padZero(d.getSeconds(),2)}.${padZero(d.getMilliseconds(),3)}`;
+        }
+        
+        function formatISOToInput(isoStr) {
+            if (!isoStr) return '';
+            const d = new Date(isoStr);
+            if (isNaN(d.getTime())) return '';
+            return `${d.getFullYear()}-${padZero(d.getMonth()+1,2)}-${padZero(d.getDate(),2)}T${padZero(d.getHours(),2)}:${padZero(d.getMinutes(),2)}:${padZero(d.getSeconds(),2)}.${padZero(d.getMilliseconds(),3)}`;
+        }
+
+        let toastTimeout;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            clearTimeout(toastTimeout);
+            toast.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-4', 'pointer-events-none');
+            }, 3000);
+        }
+
+        // Fullscreen Toggle Logic
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    showToast(`全螢幕模式啟動失敗`);
+                });
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        }
+
+        // Update Fullscreen Icon on state change (e.g. pressing ESC)
+        document.addEventListener('fullscreenchange', () => {
+            const icon = document.getElementById('fullscreen-icon');
+            if (document.fullscreenElement) {
+                icon.classList.remove('fa-expand');
+                icon.classList.add('fa-compress');
+                showToast('已進入全螢幕模式');
+            } else {
+                icon.classList.remove('fa-compress');
+                icon.classList.add('fa-expand');
+            }
+        });
+
+        // --- 上方頂部欄自動隱藏邏輯 (Auto-hide Header) ---
+        let isMouseNearTop = true; // 初始保持顯示狀態
+        
+        function updateHeaderVisibility(clientY) {
+            isMouseNearTop = clientY < 160; // 擴大觸發範圍：螢幕頂部往下 160px 內，提升喚出流暢度
+            const header = document.getElementById('main-header');
+            
+            if (isMouseNearTop) {
+                header.classList.remove('-translate-y-full'); // 滑出
+            } else {
+                header.classList.add('-translate-y-full'); // 隱藏
+            }
+        }
+
+        // 偵測滑鼠移動
+        document.addEventListener('mousemove', (e) => {
+            updateHeaderVisibility(e.clientY);
+        });
+
+        // 支援行動裝置觸控
+        document.addEventListener('touchstart', (e) => {
+            updateHeaderVisibility(e.touches[0].clientY);
+        });
+
+        // 進入網頁 2.5 秒後，若滑鼠不在上方則自動收合頂部欄
+        setTimeout(() => {
+            if (!isMouseNearTop) {
+                const header = document.getElementById('main-header');
+                header.classList.add('-translate-y-full');
+            }
+        }, 2500);
+
+        window.onload = initApp;
+    </script>
+</body>
+</html>

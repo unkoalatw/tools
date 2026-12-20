@@ -1,0 +1,451 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  Zap, 
+  Settings, 
+  ShieldCheck, 
+  Trash2, 
+  Download, 
+  Smartphone, 
+  Monitor, 
+  Sun, 
+  Moon, 
+  Copy, 
+  CheckCircle2, 
+  AlertCircle,
+  FileCode,
+  RefreshCw
+} from 'lucide-react';
+
+const App = () => {
+  // 專案槽位數據
+  const [activeSlot, setActiveSlot] = useState(1);
+  const [slotsData, setSlotsData] = useState(() => {
+    const saved = localStorage.getItem('tw-elite-slots-v4');
+    if (saved) return JSON.parse(saved);
+    return {
+      1: { h: '', c: '', cfg: '', res: '' },
+      2: { h: '', c: '', cfg: '', res: '' },
+      3: { h: '', c: '', cfg: '', res: '' }
+    };
+  });
+
+  // 當前編輯的狀態
+  const [html, setHtml] = useState('');
+  const [css, setCss] = useState('@tailwind base;\n@tailwind components;\n@tailwind utilities;');
+  const [config, setConfig] = useState('{\n  theme: {\n    extend: {\n      colors: {\n        brand: "#6366f1"\n      }\n    }\n  }\n}');
+  const [resources, setResources] = useState('');
+  
+  // 介面狀態
+  const [activePanel, setActivePanel] = useState('edit');
+  const [activeTab, setActiveTab] = useState('console');
+  const [previewSize, setPreviewSize] = useState('100%');
+  const [previewTheme, setPreviewTheme] = useState('light');
+  const [isCompiling, setIsCompiling] = useState(false);
+  const [logs, setLogs] = useState([]);
+  const [outputCss, setOutputCss] = useState('');
+  const [saveStatus, setSaveStatus] = useState(false);
+  
+  // 系統檢測狀態
+  const [health, setHealth] = useState({
+    storage: 'gray',
+    tailwind: 'gray',
+    sandbox: 'gray',
+    engine: 'gray'
+  });
+
+  const iframeRef = useRef(null);
+
+  // 初始化載入
+  useEffect(() => {
+    const slot = slotsData[activeSlot];
+    if (slot) {
+      setHtml(slot.h || getDefaultHtml());
+      setCss(slot.c || `@tailwind base;\n@tailwind components;\n@tailwind utilities;`);
+      setConfig(slot.cfg || `{\n  theme: {\n    extend: {\n      colors: {\n        brand: "#6366f1"\n      }\n    }\n  }\n}`);
+      setResources(slot.res || '');
+    }
+  }, [activeSlot]);
+
+  // 自動存檔與編譯
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      compile();
+      saveToLocal();
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [html, css, config, resources]);
+
+  const getDefaultHtml = () => `
+<div class="p-16 min-h-screen flex items-center justify-center bg-slate-900 text-white">
+  <div class="relative group">
+    <div class="absolute -inset-1 bg-gradient-to-r from-indigo-500 to-violet-600 rounded-[2rem] blur opacity-30 group-hover:opacity-100 transition duration-1000 group-hover:duration-200 animate-pulse"></div>
+    <div class="relative bg-slate-800 px-14 py-12 rounded-[2rem] ring-1 ring-slate-700 leading-none flex items-center justify-center space-x-10 shadow-2xl">
+      <div class="space-y-4 text-center">
+        <p class="text-3xl font-black tracking-tight uppercase">完美對稱介面</p>
+        <p class="text-slate-400 text-sm font-medium">支援繁體中文輸入與顯示，具備自動修正的 CSS 提取引擎。</p>
+      </div>
+    </div>
+  </div>
+</div>`.trim();
+
+  const saveToLocal = () => {
+    const newData = { ...slotsData, [activeSlot]: { h: html, c: css, cfg: config, res: resources } };
+    setSlotsData(newData);
+    localStorage.setItem('tw-elite-slots-v4', JSON.stringify(newData));
+    setSaveStatus(true);
+    setTimeout(() => setSaveStatus(false), 2000);
+  };
+
+  const compile = () => {
+    setIsCompiling(true);
+    const resourceList = resources.split('\n').filter(l => l.trim());
+    const resourceHtml = resourceList.map(url => {
+      const link = url.trim();
+      return link.endsWith('.js') ? `<script src="${link}"></script>` : `<link rel="stylesheet" href="${link}">`;
+    }).join('\n');
+
+    let cleanConfig = config.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    
+    const srcDoc = `
+      <!DOCTYPE html>
+      <html lang="zh-TW">
+      <head>
+          <meta charset="UTF-8">
+          <script src="https://cdn.tailwindcss.com"></script>
+          ${resourceHtml}
+          <script>
+              const originalLog = console.log;
+              console.log = (...args) => {
+                  window.parent.postMessage({type: 'log', data: args.map(a => typeof a === 'object' ? JSON.stringify(a) : a).join(' ')}, '*');
+                  originalLog.apply(console, args);
+              };
+              try {
+                tailwind.config = ${cleanConfig};
+              } catch(e) { console.log("配置錯誤: " + e.message); }
+          </script>
+          <style type="text/tailwindcss">${css}</style>
+      </head>
+      <body class="bg-transparent">${html}</body>
+      </html>
+    `;
+
+    if (iframeRef.current) {
+      iframeRef.current.srcdoc = srcDoc;
+    }
+
+    // 增加提取延遲以確保 Tailwind 完成注入
+    setTimeout(() => {
+      try {
+        const doc = iframeRef.current.contentDocument || iframeRef.current.contentWindow.document;
+        // Tailwind 3 Play CDN 通常使用 id="tailwindcss" 或在 head 的最後一個 style
+        const styleTag = doc.getElementById('tailwindcss') || doc.querySelector('style:last-of-type');
+        if (styleTag && styleTag.innerHTML.length > 10) {
+          setOutputCss(styleTag.innerHTML);
+        }
+      } catch (e) {
+        console.error("CSS 提取失敗", e);
+      }
+      setIsCompiling(false);
+    }, 1500);
+  };
+
+  // 監聽日誌
+  useEffect(() => {
+    const handleMessage = (e) => {
+      if (e.data.type === 'log') {
+        setLogs(prev => [{ time: new Date().toLocaleTimeString(), msg: e.data.data }, ...prev.slice(0, 49)]);
+      }
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, []);
+
+  // 系統診斷邏輯
+  const runSelfTest = async () => {
+    const results = { ...health };
+    
+    // 1. 本地儲存測試
+    try { 
+      localStorage.setItem('diag_test', '1'); 
+      localStorage.removeItem('diag_test'); 
+      results.storage = 'green'; 
+    } catch(e) { results.storage = 'red'; }
+    
+    // 2. Tailwind 網路連線測試
+    try { 
+      const resp = await fetch('https://cdn.tailwindcss.com', { mode: 'no-cors' }); 
+      results.tailwind = 'green'; 
+    } catch(e) { results.tailwind = 'red'; }
+    
+    // 3. 沙盒測試
+    results.sandbox = (iframeRef.current && iframeRef.current.contentWindow) ? 'green' : 'red';
+    
+    // 4. 引擎測試 (檢查是否有產出 CSS)
+    results.engine = outputCss.length > 20 ? 'green' : 'red';
+    
+    setHealth(results);
+  };
+
+  return (
+    <div className="flex h-screen w-screen bg-[#020617] text-slate-200 overflow-hidden font-sans">
+      {/* 側邊導覽欄 - 100% 對稱 */}
+      <nav className="w-[68px] flex flex-col items-center border-r border-slate-800 bg-[#0f172a]/90 shrink-0 backdrop-blur-xl z-50">
+        <div className="h-16 flex items-center justify-center">
+          <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/20">
+            <Zap className="w-6 h-6 text-white" />
+          </div>
+        </div>
+        
+        <div className="flex-1 w-full flex flex-col py-4 space-y-2">
+          <button 
+            onClick={() => setActivePanel('edit')}
+            title="編輯模式"
+            className={`flex flex-col items-center justify-center w-full h-20 transition-all border-l-4 ${activePanel === 'edit' ? 'text-indigo-400 bg-indigo-500/10 border-indigo-500' : 'text-slate-500 border-transparent hover:text-slate-200 hover:bg-white/5'}`}
+          >
+            <FileCode className="w-6 h-6" />
+            <span className="text-[9px] mt-1.5 font-bold uppercase tracking-tighter">編輯器</span>
+          </button>
+          <button 
+            onClick={() => setActivePanel('config')}
+            title="進階配置"
+            className={`flex flex-col items-center justify-center w-full h-20 transition-all border-l-4 ${activePanel === 'config' ? 'text-indigo-400 bg-indigo-500/10 border-indigo-500' : 'text-slate-500 border-transparent hover:text-slate-200 hover:bg-white/5'}`}
+          >
+            <Settings className="w-6 h-6" />
+            <span className="text-[9px] mt-1.5 font-bold uppercase tracking-tighter">配置</span>
+          </button>
+          <button 
+            onClick={() => setActivePanel('system')}
+            title="系統診斷"
+            className={`flex flex-col items-center justify-center w-full h-20 transition-all border-l-4 ${activePanel === 'system' ? 'text-indigo-400 bg-indigo-500/10 border-indigo-500' : 'text-slate-500 border-transparent hover:text-slate-200 hover:bg-white/5'}`}
+          >
+            <ShieldCheck className="w-6 h-6" />
+            <span className="text-[9px] mt-1.5 font-bold uppercase tracking-tighter">診斷</span>
+          </button>
+        </div>
+
+        <div className="p-4">
+          <div className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-[10px] text-slate-400 font-bold">K</div>
+        </div>
+      </nav>
+
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* 頂部 Header */}
+        <header className="h-16 border-b border-slate-800/60 flex items-center justify-between px-6 md:px-10 bg-[#0f172a]/40 backdrop-blur-md shrink-0">
+          <div className="flex items-center space-x-6">
+            <h2 className="text-xs font-black tracking-[0.2em] text-white/90 uppercase">
+              {activePanel === 'edit' ? '編輯模式 (Editor)' : activePanel === 'config' ? '進階配置 (Config)' : '系統健康診斷 (Health)'}
+            </h2>
+            <div className="flex items-center space-x-2 bg-slate-800/50 rounded-full px-4 py-1.5 border border-slate-700">
+              <span className="text-[10px] text-slate-500 font-bold uppercase">槽位</span>
+              <select 
+                value={activeSlot} 
+                onChange={(e) => setActiveSlot(Number(e.target.value))}
+                className="bg-transparent text-indigo-400 text-xs outline-none font-bold cursor-pointer"
+              >
+                <option value="1">01</option>
+                <option value="2">02</option>
+                <option value="3">03</option>
+              </select>
+            </div>
+          </div>
+          
+          <div className="flex items-center space-x-4">
+            <div className={`flex items-center text-[10px] text-emerald-500 font-bold transition-all ${saveStatus ? 'opacity-100' : 'opacity-0'}`}>
+              <CheckCircle2 className="w-3 h-3 mr-2 animate-bounce" />
+              已自動儲存
+            </div>
+            <button 
+              onClick={() => {
+                const blob = new Blob([outputCss], { type: 'text/css' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a'); a.href = url; a.download = `output-slot${activeSlot}.css`; a.click();
+              }}
+              className="px-6 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] rounded-full font-black uppercase transition shadow-lg shadow-indigo-600/20 active:scale-95"
+            >
+              下載 CSS 檔案
+            </button>
+          </div>
+        </header>
+
+        {/* 主工作區 1:1 對稱分割 */}
+        <div className="flex-1 flex overflow-hidden">
+          {/* 左側編輯面板 (50%) */}
+          <div className="w-1/2 flex flex-col border-r border-slate-800 bg-slate-950/20 overflow-y-auto">
+            {activePanel === 'edit' && (
+              <div className="flex flex-col flex-1">
+                <div className="flex-1 flex flex-col border-b border-slate-800/40">
+                  <div className="h-[44px] bg-slate-900/60 flex items-center justify-between px-4 shrink-0">
+                    <span className="text-[10px] font-black text-orange-500 tracking-widest uppercase">Index.html (結構)</span>
+                    <button onClick={() => setHtml('')} className="text-[9px] text-slate-500 hover:text-red-400 font-bold uppercase transition">清空</button>
+                  </div>
+                  <textarea 
+                    value={html}
+                    onChange={(e) => setHtml(e.target.value)}
+                    spellCheck="false" 
+                    placeholder="在此撰寫 HTML..."
+                    className="flex-1 editor-textarea bg-transparent p-6 text-sm outline-none text-slate-300 resize-none leading-relaxed"
+                  />
+                </div>
+                <div className="h-64 flex flex-col shrink-0">
+                  <div className="h-[44px] bg-slate-900/60 flex items-center justify-between px-4 shrink-0">
+                    <span className="text-[10px] font-black text-blue-500 tracking-widest uppercase">Input.css (樣式)</span>
+                    <button 
+                      onClick={() => {
+                        setHtml(h => h.replace(/<!--[\s\S]*?-->/g, ''));
+                        setCss(c => c.replace(/\/\*[\s\S]*?\*\//g, ''));
+                        setConfig(cfg => cfg.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, ''));
+                      }}
+                      className="text-[9px] text-amber-500 font-bold hover:text-amber-400 transition uppercase"
+                    >
+                      清理註解
+                    </button>
+                  </div>
+                  <textarea 
+                    value={css}
+                    onChange={(e) => setCss(e.target.value)}
+                    spellCheck="false" 
+                    placeholder="在此撰寫 CSS..."
+                    className="flex-1 editor-textarea bg-transparent p-6 text-sm outline-none text-slate-300 resize-none"
+                  />
+                </div>
+              </div>
+            )}
+
+            {activePanel === 'config' && (
+              <div className="flex flex-col flex-1 p-8 space-y-10">
+                <section>
+                  <div className="text-[10px] font-black text-indigo-400 mb-4 uppercase tracking-widest border-b border-indigo-500/20 pb-2">Tailwind 配置 (tailwind.config.js)</div>
+                  <textarea 
+                    value={config}
+                    onChange={(e) => setConfig(e.target.value)}
+                    spellCheck="false" 
+                    className="w-full h-80 editor-textarea bg-slate-900/50 rounded-2xl border border-slate-800 p-6 text-xs outline-none text-indigo-300/80 focus:border-indigo-500/50 transition-all"
+                  />
+                </section>
+                <section>
+                  <div className="text-[10px] font-black text-slate-400 mb-4 uppercase tracking-widest border-b border-slate-800 pb-2">外部資源 (CDN)</div>
+                  <textarea 
+                    value={resources}
+                    onChange={(e) => setResources(e.target.value)}
+                    spellCheck="false" 
+                    className="w-full h-40 editor-textarea bg-slate-900/50 rounded-2xl border border-slate-800 p-6 text-xs outline-none text-slate-400 focus:border-slate-600 transition-all" 
+                    placeholder="每行一個資源連結..."
+                  />
+                </section>
+              </div>
+            )}
+
+            {activePanel === 'system' && (
+              <div className="flex flex-col flex-1 p-10 space-y-8">
+                <header className="flex items-center justify-between border-b border-slate-800 pb-6">
+                  <div>
+                    <h3 className="text-xl font-black text-white uppercase tracking-tighter">系統診斷面板</h3>
+                    <p className="text-xs text-slate-500 mt-1">檢測編譯引擎與沙盒環境狀態</p>
+                  </div>
+                  <button onClick={runSelfTest} className="bg-slate-800 hover:bg-slate-700 text-[10px] px-4 py-2 rounded-full font-black uppercase transition flex items-center">
+                    <RefreshCw className="w-3 h-3 mr-2" /> 重新掃描
+                  </button>
+                </header>
+                <div className="grid grid-cols-1 gap-4">
+                  {[
+                    { id: 'storage', label: '本地儲存狀態 (Local Storage)', status: health.storage },
+                    { id: 'tailwind', label: 'Tailwind 網路連線 (CDN)', status: health.tailwind },
+                    { id: 'sandbox', label: '編譯沙盒活躍度 (Sandbox)', status: health.sandbox },
+                    { id: 'engine', label: 'CSS 提取引擎 (Output Engine)', status: health.engine },
+                  ].map(item => (
+                    <div key={item.id} className="flex items-center justify-between p-6 bg-slate-900/40 rounded-2xl border border-white/5 shadow-inner">
+                      <span className="text-xs flex items-center font-bold text-slate-400 uppercase tracking-widest">
+                        <div className={`w-2.5 h-2.5 rounded-full mr-3 shadow-lg ${item.status === 'green' ? 'bg-emerald-500 shadow-emerald-500/50' : item.status === 'red' ? 'bg-red-500 shadow-red-500/50' : 'bg-slate-600'}`} />
+                        {item.label}
+                      </span>
+                      <span className={`text-xs font-mono font-bold uppercase ${item.status === 'green' ? 'text-emerald-400' : item.status === 'red' ? 'text-red-400' : 'text-slate-500'}`}>
+                        {item.status === 'green' ? 'PASS' : item.status === 'red' ? 'FAIL' : '待檢測'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-auto p-4 bg-indigo-500/10 border border-indigo-500/20 rounded-xl text-[11px] text-indigo-300 leading-relaxed">
+                  註：提取引擎 (Output Engine) 若顯示 FAIL，請嘗試修改一次 HTML 內容以觸發編譯。
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 右側預覽面板 (50%) */}
+          <div className="w-1/2 flex flex-col bg-[#020617] overflow-hidden relative">
+            {/* 預覽工具列 */}
+            <div className="h-[44px] bg-slate-900/30 border-b border-slate-800/40 flex items-center justify-between px-4 shrink-0">
+              <div className="flex items-center space-x-3">
+                <div className="flex bg-slate-800 rounded-full p-0.5">
+                  <button onClick={() => setPreviewSize('375px')} className={`px-3 py-1 text-[9px] font-black rounded-full transition ${previewSize === '375px' ? 'bg-slate-700 text-white' : 'text-slate-500'}`}>手機版</button>
+                  <button onClick={() => setPreviewSize('100%')} className={`px-4 py-1 text-[9px] font-black rounded-full transition ${previewSize === '100%' ? 'bg-indigo-600 text-white' : 'text-slate-500'}`}>桌面版</button>
+                </div>
+                <div className="flex items-center space-x-2 ml-2">
+                  <button title="亮色主題" onClick={() => setPreviewTheme('light')} className={`w-4 h-4 rounded-full bg-white ring-2 ring-slate-800 border border-transparent transition ${previewTheme === 'light' ? 'scale-125 ring-indigo-500' : ''}`} />
+                  <button title="暗色主題" onClick={() => setPreviewTheme('dark')} className={`w-4 h-4 rounded-full bg-slate-900 ring-2 ring-slate-800 border border-slate-700 transition ${previewTheme === 'dark' ? 'scale-125 ring-indigo-500' : ''}`} />
+                </div>
+              </div>
+              
+              <div className={`flex items-center px-4 py-1 rounded-full border border-emerald-500/30 bg-emerald-500/5 text-emerald-500 text-[9px] font-black uppercase tracking-tighter ${isCompiling ? 'animate-pulse' : ''}`}>
+                <div className={`w-1.5 h-1.5 bg-emerald-500 rounded-full mr-2 shadow-[0_0_5px_emerald] ${isCompiling ? 'animate-ping' : ''}`} />
+                <span>{isCompiling ? '編譯中...' : '系統就緒'}</span>
+              </div>
+            </div>
+
+            {/* 預覽畫布 */}
+            <div className="flex-1 overflow-auto bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:24px_24px] p-8 flex flex-col items-center">
+              <div 
+                style={{ width: previewSize }}
+                className={`flex-1 rounded-[2.5rem] shadow-[0_40px_80px_-20px_rgba(0,0,0,0.8)] overflow-hidden border border-white/5 transition-all duration-300 ${previewTheme === 'light' ? 'bg-white' : 'bg-[#0f172a]'}`}
+              >
+                <iframe ref={iframeRef} title="sandbox" className="w-full h-full border-none" />
+              </div>
+              
+              {/* 多功能底座 (對稱設計) */}
+              <div className="w-full mt-8 h-64 bg-slate-900/80 backdrop-blur-xl rounded-[1.5rem] border border-slate-800 flex flex-col overflow-hidden shrink-0 shadow-2xl">
+                <div className="flex items-center border-b border-slate-800 bg-slate-900/50 h-10 shrink-0">
+                  <button 
+                    onClick={() => setActiveTab('console')}
+                    className={`px-6 h-full text-[10px] font-black uppercase tracking-widest transition ${activeTab === 'console' ? 'text-indigo-400 bg-indigo-600/20 border-b-2 border-indigo-500' : 'text-slate-500 hover:text-slate-300'}`}
+                  >
+                    控制台 (Console)
+                  </button>
+                  <button 
+                    onClick={() => setActiveTab('output')}
+                    className={`px-6 h-full text-[10px] font-black uppercase tracking-widest transition ${activeTab === 'output' ? 'text-indigo-400 bg-indigo-600/20 border-b-2 border-indigo-500' : 'text-slate-500 hover:text-slate-300'}`}
+                  >
+                    CSS 輸出 (Output)
+                  </button>
+                  <button onClick={() => setLogs([])} className="ml-auto px-4 h-full text-[9px] font-bold text-slate-600 hover:text-red-400 transition uppercase">清除日誌</button>
+                </div>
+                
+                <div className="flex-1 overflow-y-auto p-4 editor-textarea">
+                  {activeTab === 'console' ? (
+                    <div className="space-y-2">
+                      {logs.map((log, i) => (
+                        <div key={i} className="border-b border-white/5 pb-2 text-emerald-500/80 text-[11px] font-mono leading-relaxed">
+                          <span className="text-slate-600 mr-2 text-[9px] uppercase">{log.time}</span>
+                          {log.msg}
+                        </div>
+                      ))}
+                      {logs.length === 0 && <div className="text-slate-600 text-[10px] italic">目前尚無日誌紀錄...</div>}
+                    </div>
+                  ) : (
+                    <textarea 
+                      readOnly 
+                      value={outputCss}
+                      className="w-full h-full bg-transparent outline-none resize-none no-scrollbar font-mono text-[9px] text-indigo-400/80" 
+                      placeholder="編譯後的 CSS 將會顯示在此..." 
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default App;
