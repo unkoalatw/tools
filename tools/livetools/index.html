@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OBStools | 直播主視覺工具箱 Suite</title>
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;800&family=Noto+Sans+TC:wght@400;600;700;900&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- CSS Styles -->
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <!-- OBS Overlay Standalone Container (Active only in overlay mode) -->
+  <div id="obsOverlayStage" class="obs-overlay-container" style="display: none;"></div>
+
+  <!-- Main Website App (Active in normal browser view) -->
+  <div id="mainApp">
+    
+    <!-- Top Navigation -->
+    <nav class="navbar">
+      <a href="#" class="logo">
+        <div class="logo-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 8-6 4 6 4V8Z"/><rect width="14" height="12" x="2" y="6" rx="2" ry="2"/></svg>
+        </div>
+        <div class="logo-text">OBS<span>Tools</span></div>
+      </a>
+      
+      <div class="nav-actions">
+        <button id="btnGuide" class="btn btn-secondary btn-sm">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>OBS 設定教學</span>
+        </button>
+        <div class="hero-badge" style="margin: 0;">
+          <span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981; display: inline-block;"></span>
+          OBS Ready
+        </div>
+      </div>
+    </nav>
+
+    <!-- Hero Banner -->
+    <header class="hero">
+      <div class="hero-badge">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        專為 Twitch / YouTube / OBS Studio 設計
+      </div>
+      <h1 class="hero-title">高顏值 <span class="gradient-text">直播視覺工具箱</span></h1>
+      <p class="hero-desc">
+        提供倒數計時、目標進度條、抽獎轉盤、跑馬燈與音效板。即時自訂樣式，一鍵複製網址直接貼入 OBS 瀏覽器來源！
+      </p>
+    </header>
+
+    <!-- Main Container -->
+    <main class="container">
+      
+      <!-- Toolbar Filter & Search -->
+      <div class="toolbar">
+        <div class="filter-tabs">
+          <button class="tab-btn active" data-category="all">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline; vertical-align:-2px; margin-right:4px;"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3z"/></svg>
+            全部工具
+          </button>
+          <button class="tab-btn" data-category="overlay">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline; vertical-align:-2px; margin-right:4px;"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.92 0 1.7-.72 1.7-1.65 0-.43-.17-.83-.45-1.14-.28-.31-.45-.71-.45-1.15 0-.92.78-1.66 1.7-1.66h2.5c3.04 0 5.5-2.46 5.5-5.5 0-5.5-4.5-10-10-10z"/></svg>
+            畫面元件
+          </button>
+          <button class="tab-btn" data-category="interactive">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline; vertical-align:-2px; margin-right:4px;"><rect width="20" height="12" x="2" y="6" rx="6"/></svg>
+            互動娛樂
+          </button>
+          <button class="tab-btn" data-category="audio">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline; vertical-align:-2px; margin-right:4px;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+            音效聲光
+          </button>
+        </div>
+
+        <div class="search-box">
+          <span class="search-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          </span>
+          <input type="text" id="searchInput" class="search-input" placeholder="搜尋直播工具 (如: 倒數, 抽獎)...">
+        </div>
+      </div>
+
+      <!-- Tools Grid -->
+      <div id="toolsGrid" class="tools-grid">
+        
+        <!-- Card 1: Timer -->
+        <div class="tool-card glass" data-category="overlay" data-keywords="計時器 倒數 開播 timer">
+          <div>
+            <div class="tool-header">
+              <div class="tool-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              </div>
+              <div class="tool-info">
+                <h3>直播倒數計時器</h3>
+                <span class="tool-tag">畫面 Overlay</span>
+              </div>
+            </div>
+            <p class="tool-body">開播前倒數或休息計時，自訂分秒、文字與霓虹字體色系，倒數完畢會自動播放提示聲。</p>
+            
+            <div class="card-preview-box" id="previewTimerCard"></div>
+          </div>
+          
+          <div class="tool-footer">
+            <button class="btn btn-primary btn-open-modal" data-tool="timer">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+              自訂與 OBS 網址
+            </button>
+          </div>
+        </div>
+
+        <!-- Card 2: Goal -->
+        <div class="tool-card glass" data-category="overlay" data-keywords="目標 訂閱 追蹤 goal sub bar">
+          <div>
+            <div class="tool-header">
+              <div class="tool-icon" style="background: rgba(6, 182, 212, 0.15); color: #67e8f9;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+              </div>
+              <div class="tool-info">
+                <h3>追蹤 / 訂閱目標條</h3>
+                <span class="tool-tag">畫面 Overlay</span>
+              </div>
+            </div>
+            <p class="tool-body">設置直播目標（如粉專追蹤數、綠界贊助、小鈴鐺），即時發光漸層填滿動畫。</p>
+            
+            <div class="card-preview-box" id="previewGoalCard"></div>
+          </div>
+          
+          <div class="tool-footer">
+            <button class="btn btn-primary btn-open-modal" data-tool="goal">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+              自訂與 OBS 網址
+            </button>
+          </div>
+        </div>
+
+        <!-- Card 3: Stream HUD Border Overlay -->
+        <div class="tool-card glass" data-category="overlay" data-keywords="邊框 上下列 跑馬燈 抖內目標 邊框 滿版 hud border">
+          <div>
+            <div class="tool-header">
+              <div class="tool-icon" style="background: rgba(234, 179, 8, 0.15); color: #eab308;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></svg>
+              </div>
+              <div class="tool-info">
+                <h3>直播頂底全螢幕邊框看板</h3>
+                <span class="tool-tag">畫面 / HUD 邊框</span>
+              </div>
+            </div>
+            <p class="tool-body">頂級直播邊框看板！整合頂端跑馬燈、即時系統時鐘與開播計時，底端結合抖內進度條與社群資訊，點擊文字即可自訂。</p>
+            
+            <div class="card-preview-box" style="padding: 0.25rem; background: #12100e; min-height: 110px;">
+              <iframe src="stream_hud.html" style="width: 100%; height: 100px; border: none; pointer-events: none;"></iframe>
+            </div>
+          </div>
+          
+          <div class="tool-footer">
+            <a href="stream_hud.html" target="_blank" class="btn btn-primary" style="text-decoration:none;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              打開 / 複製 OBS 網址
+            </a>
+          </div>
+        </div>
+
+        <!-- Card 4: Stream BRB Screen -->
+        <div class="tool-card glass" data-category="overlay" data-keywords="暫離 休息 中場 畫面 brb stream pause">
+          <div>
+            <div class="tool-header">
+              <div class="tool-icon" style="background: rgba(255, 176, 32, 0.15); color: #ffb020;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/></svg>
+              </div>
+              <div class="tool-info">
+                <h3>直播暫離全螢幕看板</h3>
+                <span class="tool-tag">畫面 / 全螢幕</span>
+              </div>
+            </div>
+            <p class="tool-body">全螢幕美化休息看板！內建條紋光影動畫、動態開播計時與文字點擊即時編輯功能，隨螢幕自動縮放適應。</p>
+            
+            <div class="card-preview-box" style="padding: 0.25rem; background: #12100e; min-height: 110px;">
+              <iframe src="stream_brb.html" style="width: 100%; height: 100px; border: none; pointer-events: none;"></iframe>
+            </div>
+          </div>
+          
+          <div class="tool-footer">
+            <a href="stream_brb.html" target="_blank" class="btn btn-primary" style="text-decoration:none;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              打開 / 複製 OBS 網址
+            </a>
+          </div>
+        </div>
+
+        <!-- Card 4: Stream Ended Screen -->
+        <div class="tool-card glass" data-category="overlay" data-keywords="關播 下播 感謝 數據 ended offline screen">
+          <div>
+            <div class="tool-header">
+              <div class="tool-icon" style="background: rgba(239, 68, 68, 0.15); color: #f87171;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>
+              </div>
+              <div class="tool-info">
+                <h3>直播下播感謝全螢幕看板</h3>
+                <span class="tool-tag">畫面 / 全螢幕</span>
+              </div>
+            </div>
+            <p class="tool-body">高級下播與數據展示看板！整合今日觀看數、社群帳號與跑馬燈感謝名單，點擊文字即可自訂內容。</p>
+            
+            <div class="card-preview-box" style="padding: 0.25rem; background: #12100e; min-height: 110px;">
+              <iframe src="stream_ended.html" style="width: 100%; height: 100px; border: none; pointer-events: none;"></iframe>
+            </div>
+          </div>
+          
+          <div class="tool-footer">
+            <a href="stream_ended.html" target="_blank" class="btn btn-primary" style="text-decoration:none;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              打開 / 複製 OBS 網址
+            </a>
+          </div>
+        </div>
+
+        <!-- Card 5: Marquee -->
+        <div class="tool-card glass" data-category="overlay" data-keywords="跑馬燈 公告 規矩 社群 marquee">
+          <div>
+            <div class="tool-header">
+              <div class="tool-icon" style="background: rgba(236, 72, 153, 0.15); color: #f472b6;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 13v-2z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+              </div>
+              <div class="tool-info">
+                <h3>動態跑馬燈公告欄</h3>
+                <span class="tool-tag">畫面 Overlay</span>
+              </div>
+            </div>
+            <p class="tool-body">滾動播放台規、社群帳號（Discord/IG）、贊助名單或最新活動資訊，流暢無縫循環。</p>
+            
+            <div class="card-preview-box" id="previewMarqueeCard"></div>
+          </div>
+          
+          <div class="tool-footer">
+            <button class="btn btn-primary btn-open-modal" data-tool="marquee">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+              自訂與 OBS 網址
+            </button>
+          </div>
+        </div>
+
+        <!-- Card 4: Wheel -->
+        <div class="tool-card glass" data-category="interactive" data-keywords="抽獎 轉盤 遊戲 決策 wheel raffle">
+          <div>
+            <div class="tool-header">
+              <div class="tool-icon" style="background: rgba(16, 185, 129, 0.15); color: #6ee7b7;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 1 10 10H12V2z"/><path d="M12 12 2.1 10.5"/></svg>
+              </div>
+              <div class="tool-info">
+                <h3>直播抽獎 / 決策轉盤</h3>
+                <span class="tool-tag">互動娛樂</span>
+              </div>
+            </div>
+            <p class="tool-body">與觀眾互動必備！自訂轉盤選項（贈品、懲罰、選角），隨機轉動與真實減速動畫。</p>
+            
+            <div class="card-preview-box" id="previewWheelCard"></div>
+          </div>
+          
+          <div class="tool-footer">
+            <button class="btn btn-primary btn-open-modal" data-tool="wheel">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+              自訂與 OBS 網址
+            </button>
+          </div>
+        </div>
+
+        <!-- Card 5: Timeline -->
+        <div class="tool-card glass" data-category="overlay" data-keywords="時間軸 階段 流程 節目表 timeline overlay">
+          <div>
+            <div class="tool-header">
+              <div class="tool-icon" style="background: rgba(99, 102, 241, 0.15); color: #818cf8;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/></svg>
+              </div>
+              <div class="tool-info">
+                <h3>直播時間軸 / 節目流程條</h3>
+                <span class="tool-tag">畫面 Overlay</span>
+              </div>
+            </div>
+            <p class="tool-body">即時顯示直播流程與當前階段（雜談、遊戲、QA、抽獎），支援橫向與直向自動適應及快捷鍵切換。</p>
+            
+            <div class="card-preview-box" style="padding: 0.5rem; background: rgba(15, 23, 42, 0.8);">
+              <iframe src="timeline.html" style="width: 100%; height: 75px; border: none; overflow: hidden; pointer-events: none;"></iframe>
+            </div>
+          </div>
+          
+          <div class="tool-footer">
+            <button class="btn btn-primary btn-open-modal" data-tool="timeline">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+              自訂與 OBS 網址
+            </button>
+          </div>
+        </div>
+
+        <!-- Card 6: Checklist -->
+        <div class="tool-card glass" data-category="interactive" data-keywords="備忘錄 待辦事項 清單 主播 checklist notes">
+          <div>
+            <div class="tool-header">
+              <div class="tool-icon" style="background: rgba(168, 85, 247, 0.15); color: #c084fc;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>
+              </div>
+              <div class="tool-info">
+                <h3>主播即時備忘錄 / 待辦事項</h3>
+                <span class="tool-tag">畫面 / 營運</span>
+              </div>
+            </div>
+            <p class="tool-body">協助主播即時紀錄講稿、工商活動與開播待辦事項。支援快捷鍵勾選、動態隱藏與 OBS 視窗來源。</p>
+            
+            <div class="card-preview-box" style="padding: 0.5rem; background: rgba(15, 23, 42, 0.8); min-height: 120px;">
+              <iframe src="checklist.html" style="width: 100%; height: 110px; border: none; overflow: hidden; pointer-events: none;"></iframe>
+            </div>
+          </div>
+          
+          <div class="tool-footer">
+            <button class="btn btn-primary btn-open-modal" data-tool="checklist">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+              自訂與 OBS 網址
+            </button>
+          </div>
+        </div>
+
+        <!-- Card 7: Streak Counter -->
+        <div class="tool-card glass" data-category="interactive" data-keywords="戰績 勝負 連勝 計數器 streak win loss">
+          <div>
+            <div class="tool-header">
+              <div class="tool-icon" style="background: rgba(245, 158, 11, 0.15); color: #fbbf24;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg>
+              </div>
+              <div class="tool-info">
+                <h3>勝負戰績與連勝計數器</h3>
+                <span class="tool-tag">畫面 / 遊戲</span>
+              </div>
+            </div>
+            <p class="tool-body">遊戲實況主必備！實時紀錄今日勝敗場次與連勝紀錄，支援熱鍵 (+/-/W/L/R) 與連勝火焰動態。</p>
+            
+            <div class="card-preview-box" style="padding: 0.5rem; background: rgba(15, 23, 42, 0.8); min-height: 110px;">
+              <iframe src="streak.html" style="width: 100%; height: 100px; border: none; overflow: hidden; pointer-events: none;"></iframe>
+            </div>
+          </div>
+          
+          <div class="tool-footer">
+            <button class="btn btn-primary btn-open-modal" data-tool="streak">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+              自訂與 OBS 網址
+            </button>
+          </div>
+        </div>
+
+        <!-- Card 8: BRB Be Right Back -->
+        <div class="tool-card glass" data-category="overlay" data-keywords="暫離 休息 中場 brb break hold">
+          <div>
+            <div class="tool-header">
+              <div class="tool-icon" style="background: rgba(6, 182, 212, 0.15); color: #67e8f9;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/></svg>
+              </div>
+              <div class="tool-info">
+                <h3>暫離 / 休息中預告卡</h3>
+                <span class="tool-tag">畫面 Overlay</span>
+              </div>
+            </div>
+            <p class="tool-body">主播拿水或離開鏡頭時的專用懸浮預告卡，帶有已離席計時器與一鍵淡出 (B 鍵) 功能。</p>
+            
+            <div class="card-preview-box" style="padding: 0.5rem; background: rgba(15, 23, 42, 0.8); min-height: 110px;">
+              <iframe src="brb.html" style="width: 100%; height: 100px; border: none; overflow: hidden; pointer-events: none;"></iframe>
+            </div>
+          </div>
+          
+          <div class="tool-footer">
+            <button class="btn btn-primary btn-open-modal" data-tool="brb">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+              自訂與 OBS 網址
+            </button>
+          </div>
+        </div>
+
+        <!-- Card 9: Webcam Frame -->
+        <div class="tool-card glass" data-category="overlay" data-keywords="相框 視訊 鏡頭 霓虹 webcam frame">
+          <div>
+            <div class="tool-header">
+              <div class="tool-icon" style="background: rgba(236, 72, 153, 0.15); color: #f472b6;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+              </div>
+              <div class="tool-info">
+                <h3>視訊鏡頭霓虹相框</h3>
+                <span class="tool-tag">畫面 Overlay</span>
+              </div>
+            </div>
+            <p class="tool-body">為直播視訊畫面添加發光霓虹或玻璃質感邊框，支援 16:9、4:3 與圓形相框切換。</p>
+            
+            <div class="card-preview-box" style="padding: 0.5rem; background: rgba(15, 23, 42, 0.8); min-height: 110px;">
+              <iframe src="webcam.html" style="width: 100%; height: 100px; border: none; overflow: hidden; pointer-events: none;"></iframe>
+            </div>
+          </div>
+          
+          <div class="tool-footer">
+            <button class="btn btn-primary btn-open-modal" data-tool="webcam">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+              自訂與 OBS 網址
+            </button>
+          </div>
+        </div>
+
+        <!-- Card 12: Skill CD Tracker -->
+        <div class="tool-card glass" data-category="interactive" data-keywords="技能 冷卻 大招 閃現 召喚師 CD cooldown skill league">
+          <div>
+            <div class="tool-header">
+              <div class="tool-icon" style="background: rgba(239, 68, 68, 0.15); color: #f87171;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              </div>
+              <div class="tool-info">
+                <h3>遊戲技能冷卻計時器</h3>
+                <span class="tool-tag">互動 / 遊戲</span>
+              </div>
+            </div>
+            <p class="tool-body">LOL / Valorant 遊戲主播必備！按數字鍵 1~4 啟動對手技能/大招冷卻倒數，CD 結束自動提示。</p>
+            
+            <div class="card-preview-box" style="padding: 0.5rem; background: rgba(15, 23, 42, 0.8); min-height: 110px;">
+              <iframe src="skillcd.html" style="width: 100%; height: 100px; border: none; overflow: hidden; pointer-events: none;"></iframe>
+            </div>
+          </div>
+          
+          <div class="tool-footer">
+            <button class="btn btn-primary btn-open-modal" data-tool="skillcd">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+              自訂與 OBS 網址
+            </button>
+          </div>
+        </div>
+
+        <!-- Card 13: Achievement Unlocked Banner -->
+        <div class="tool-card glass" data-category="interactive" data-keywords="成就 解鎖 獎盃 彈窗 trophy achievement unlock steam xbox">
+          <div>
+            <div class="tool-header">
+              <div class="tool-icon" style="background: rgba(245, 158, 11, 0.15); color: #fbbf24;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg>
+              </div>
+              <div class="tool-info">
+                <h3>成就解鎖彈窗</h3>
+                <span class="tool-tag">互動 / 氣氛</span>
+              </div>
+            </div>
+            <p class="tool-body">Steam / Xbox 風格的成就解鎖橫幅！自訂成就名稱與描述，按熱鍵觸發經典獎盃動畫與音效慶祝。</p>
+            
+            <div class="card-preview-box" style="padding: 0.5rem; background: rgba(15, 23, 42, 0.8); min-height: 110px;">
+              <iframe src="achieve.html?autoplay=true" style="width: 100%; height: 100px; border: none; overflow: hidden; pointer-events: none;"></iframe>
+            </div>
+          </div>
+          
+          <div class="tool-footer">
+            <button class="btn btn-primary btn-open-modal" data-tool="achieve">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+              自訂與 OBS 網址
+            </button>
+          </div>
+        </div>
+
+        <!-- Card 11: Game Info -->
+        <div class="tool-card glass" data-category="overlay" data-keywords="遊戲 資訊 封面 評價 價格 平台 steam game info">
+          <div>
+            <div class="tool-header">
+              <div class="tool-icon" style="background: rgba(139, 92, 246, 0.15); color: #c084fc;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="12" x="2" y="6" rx="6"/><line x1="6" x2="10" y1="12" y2="12"/><line x1="8" x2="8" y1="10" y2="14"/><circle cx="15" cy="13" r="1"/><circle cx="18" cy="11" r="1"/></svg>
+              </div>
+              <div class="tool-info">
+                <h3>遊戲資訊即時展示卡</h3>
+                <span class="tool-tag">畫面 / 遊戲</span>
+              </div>
+            </div>
+            <p class="tool-body">輸入遊戲名稱自動抓取遊戲封面、開發商、類型標籤與評分，精簡文字不超框，極致美觀！</p>
+            
+            <div class="card-preview-box" style="padding: 0.5rem; background: rgba(15, 23, 42, 0.8); min-height: 110px;">
+              <iframe src="gameinfo.html" style="width: 100%; height: 100px; border: none; overflow: hidden; pointer-events: none;"></iframe>
+            </div>
+          </div>
+          
+          <div class="tool-footer">
+            <button class="btn btn-primary btn-open-modal" data-tool="gameinfo">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+              自訂與 OBS 網址
+            </button>
+          </div>
+        </div>
+        <div class="tool-card glass" data-category="audio" data-keywords="音效 快捷 效果音 歡呼 soundboard">
+          <div>
+            <div class="tool-header">
+              <div class="tool-icon" style="background: rgba(245, 158, 11, 0.15); color: #fcd34d;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+              </div>
+              <div class="tool-info">
+                <h3>快捷直播音效板</h3>
+                <span class="tool-tag">音效聲光</span>
+              </div>
+            </div>
+            <p class="tool-body">內建歡呼、金幣、鼓聲、失敗等合成 Web 音效，點擊即響，為直播氣氛加分！</p>
+            
+            <div class="card-preview-box" id="previewSoundboardCard"></div>
+          </div>
+          
+          <div class="tool-footer">
+            <button class="btn btn-primary btn-open-modal" data-tool="soundboard">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+              開啟音效控制器
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Config Modal / Tool Customizer Drawer -->
+  <div id="toolModal" class="modal-overlay">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">
+          <span id="modalIcon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+          </span>
+          <span id="modalTitle">工具設定與 OBS 產生器</span>
+        </div>
+        <button id="btnCloseModal" class="close-btn">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        
+        <!-- Preview Canvas Stage -->
+        <div>
+          <div class="form-group" style="margin-bottom: 0.5rem;">
+            <label>🖥️ 實時畫面預覽 (OBS 透明背景視窗)</label>
+          </div>
+          <div class="preview-stage">
+            <span class="stage-badge">1920x1080 Canvas</span>
+            <div id="modalStageContent" style="width: 100%; display: flex; justify-content: center;"></div>
+          </div>
+        </div>
+
+        <!-- Form Options Grid -->
+        <div id="modalFormFields" class="config-grid">
+          <!-- Dynamic Form Fields filled by JS -->
+        </div>
+
+        <!-- OBS Copy Box -->
+        <div class="obs-url-box">
+          <label style="font-weight: 700; color: #a78bfa; font-size: 0.9rem; display: flex; align-items: center; gap: 0.4rem;">
+            <span>🔗 OBS 瀏覽器來源專屬網址 (Browser Source URL)</span>
+          </label>
+          <div class="obs-url-input-wrap">
+            <input type="text" id="obsUrlInput" readonly value="">
+            <button id="btnCopyObsUrl" class="btn btn-accent">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+              複製網址
+            </button>
+          </div>
+          <p style="font-size: 0.8rem; color: var(--text-muted);">
+            💡 提示：在 OBS Studio 新增來源 ➔ 選擇「瀏覽器 (Browser)」➔ 貼上此網址即可將元件放入直播畫面！
+          </p>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- OBS Tutorial Modal -->
+  <div id="guideModal" class="modal-overlay">
+    <div class="modal-content" style="max-width: 600px;">
+      <div class="modal-header">
+        <div class="modal-title">📖 如何在 OBS 中使用工具箱元件</div>
+        <button id="btnCloseGuide" class="close-btn">&times;</button>
+      </div>
+      <div class="modal-body" style="gap: 1.2rem; font-size: 0.95rem; line-height: 1.6;">
+        <div style="background: rgba(139, 92, 246, 0.1); border-left: 4px solid var(--primary); padding: 1rem; border-radius: 4px;">
+          <strong>第一步：複製專屬網址</strong><br>
+          在任何工具點擊「自訂與 OBS 網址」，調整好您喜歡的顏色與文字後，點擊「複製網址」。
+        </div>
+
+        <div style="background: rgba(6, 182, 212, 0.1); border-left: 4px solid var(--secondary); padding: 1rem; border-radius: 4px;">
+          <strong>第二步：在 OBS Studio 新增來源</strong><br>
+          開啟 OBS Studio ➔ 在「來源」分頁點擊「+」➔ 選擇 <strong>「瀏覽器 (Browser)」</strong> ➔ 設定名稱後點擊確定。
+        </div>
+
+        <div style="background: rgba(236, 72, 153, 0.1); border-left: 4px solid var(--accent); padding: 1rem; border-radius: 4px;">
+          <strong>第三步：貼上網址並調整尺寸</strong><br>
+          將複製的網址貼入「URL」欄位，尺寸可設為寬 <strong>1920</strong> / 高 <strong>1080</strong>（或依需求調整），勾選「當來源可見時重新整理瀏覽器」，點擊確定即完成！
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- JavaScript App Modules -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

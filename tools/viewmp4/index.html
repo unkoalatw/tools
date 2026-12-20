@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aurora Player - 極光氛圍播放器</title>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    animation: {
+                        'gradient-x': 'gradient-x 3s ease infinite',
+                        'fade-in': 'fade-in 0.6s ease-out forwards',
+                        'ping-slow': 'ping 2s cubic-bezier(0, 0, 0.2, 1) infinite',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        'gradient-x': {
+                            '0%, 100%': { 'background-position': '0% 50%' },
+                            '50%': { 'background-position': '100% 50%' },
+                        },
+                        'fade-in': {
+                            'from': { opacity: '0', transform: 'translateY(20px)' },
+                            'to': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { margin: 0; background-color: #000; overflow: hidden; }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 12px;
+            width: 12px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            margin-top: -4px; 
+            box-shadow: 0 0 10px rgba(255,255,255,0.5);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: transparent;
+            border-radius: 1.3px;
+        }
+        /* Filter Classes */
+        .filter-normal { filter: none; }
+        .filter-cyberpunk { filter: contrast(1.2) saturate(1.5) hue-rotate(-10deg); }
+        .filter-noir { filter: grayscale(100%) contrast(1.2); }
+        .filter-vintage { filter: sepia(0.5) contrast(0.9) brightness(1.1); }
+        
+        /* Mirror Class */
+        .video-mirror { transform: scaleX(-1); }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect, useCallback } = React;
+
+        // --- Icons (Replacing Lucide-React for standalone HTML) ---
+        const Icon = ({ children, size = 24, className = "", ...props }) => (
+            <svg 
+                xmlns="http://www.w3.org/2000/svg" 
+                width={size} 
+                height={size} 
+                viewBox="0 0 24 24" 
+                fill="none" 
+                stroke="currentColor" 
+                strokeWidth="2" 
+                strokeLinecap="round" 
+                strokeLinejoin="round" 
+                className={className} 
+                {...props}
+            >
+                {children}
+            </svg>
+        );
+
+        const Play = (props) => <Icon {...props}><polygon points="5 3 19 12 5 21 5 3"></polygon></Icon>;
+        const Pause = (props) => <Icon {...props}><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></Icon>;
+        const Volume2 = (props) => <Icon {...props}><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></Icon>;
+        const VolumeX = (props) => <Icon {...props}><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></Icon>;
+        const Maximize = (props) => <Icon {...props}><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></Icon>;
+        const Minimize = (props) => <Icon {...props}><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"></path></Icon>;
+        const Upload = (props) => <Icon {...props}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></Icon>;
+        const FastForward = (props) => <Icon {...props}><polygon points="13 19 22 12 13 5 13 19"></polygon><polygon points="2 19 11 12 2 5 2 19"></polygon></Icon>;
+        const Rewind = (props) => <Icon {...props}><polygon points="11 19 2 12 11 5 11 19"></polygon><polygon points="22 19 13 12 22 5 22 19"></polygon></Icon>;
+        const FileVideo = (props) => <Icon {...props}><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="m10 13 5 3-5 3v-6Z"></path></Icon>;
+        const Sun = (props) => <Icon {...props}><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></Icon>;
+        const Wand2 = (props) => <Icon {...props}><path d="m19 2 2 2-2 2-2-2 2-2Z"/><path d="m5 2 2 2-2 2-2-2 2-2Z"/><path d="m11 6 2 2-2 2-2-2 2-2Z"/><path d="m6.8 10.4 2.8 2.8-6.3 6.3a2.12 2.12 0 0 0 0 3 2.12 2.12 0 0 0 3 0l6.3-6.3 2.8 2.8c.3.3.7.3 1 0l6.6-6.6c.3-.3.3-.7 0-1l-2.8-2.8a.71.71 0 0 0-1 0l-6.6 6.6c-.3.3-.3.7 0 1Z"/></Icon>;
+        const Camera = (props) => <Icon {...props}><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></Icon>;
+        const PictureInPicture = (props) => <Icon {...props}><path d="M8 4.5v5H3m-1-6 6 6m13 0v-3c0-1.16-.84-2-2-2h-7m-9 9v2c0 1.05.95 2 2 2h3"/></Icon>; 
+        const Repeat = (props) => <Icon {...props}><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></Icon>;
+        const FlipHorizontal = (props) => <Icon {...props}><path d="M8 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h3"/><path d="M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3"/><path d="M12 20v2"/><path d="M12 14v2"/><path d="M12 8v2"/><path d="M12 2v2"/></Icon>;
+        // New Icon for Visualizer
+        const BarChart2 = (props) => <Icon {...props}><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></Icon>;
+
+        // --- Constants ---
+        const FILTERS = [
+            { id: 'filter-normal', name: '原圖' },
+            { id: 'filter-cyberpunk', name: '賽博' },
+            { id: 'filter-noir', name: '黑白' },
+            { id: 'filter-vintage', name: '復古' }
+        ];
+
+        // --- Main Component ---
+        function AuroraPlayer() {
+            const [videoSrc, setVideoSrc] = useState(null);
+            const [fileName, setFileName] = useState('');
+            const [isPlaying, setIsPlaying] = useState(false);
+            const [volume, setVolume] = useState(1);
+            const [isMuted, setIsMuted] = useState(false);
+            const [currentTime, setCurrentTime] = useState(0);
+            const [duration, setDuration] = useState(0);
+            const [showControls, setShowControls] = useState(true);
+            const [playbackRate, setPlaybackRate] = useState(1.0);
+            const [isFullscreen, setIsFullscreen] = useState(false);
+            const [ambientMode, setAmbientMode] = useState(true);
+            
+            // Cool Features State
+            const [filterIndex, setFilterIndex] = useState(0);
+            const [feedback, setFeedback] = useState({ show: false, icon: null, text: '' });
+            const [isMirrored, setIsMirrored] = useState(false);
+            const [isLooping, setIsLooping] = useState(false);
+            
+            // Visualizer State
+            const [isVisualizerOn, setIsVisualizerOn] = useState(true);
+
+            const videoRef = useRef(null);
+            const canvasRef = useRef(null); // Ambient light canvas
+            const visualizerRef = useRef(null); // Spectrum visualizer canvas
+            const containerRef = useRef(null);
+            const controlsTimeoutRef = useRef(null);
+            const fileInputRef = useRef(null);
+            const feedbackTimeoutRef = useRef(null);
+            
+            // Audio Context Refs
+            const audioContextRef = useRef(null);
+            const analyserRef = useRef(null);
+            const sourceRef = useRef(null);
+
+            // Handle File Selection
+            const handleFileChange = (event) => {
+                const file = event.target.files[0];
+                if (file) {
+                    const url = URL.createObjectURL(file);
+                    setVideoSrc(url);
+                    setFileName(file.name);
+                    setIsPlaying(true);
+                    setCurrentTime(0);
+                    setPlaybackRate(1.0);
+                    setFilterIndex(0);
+                    setIsMirrored(false);
+                    // Note: Audio context setup happens in useEffect when playing starts
+                }
+            };
+
+            // Ambient Light Effect
+            useEffect(() => {
+                let animationFrameId;
+                const drawAmbientLight = () => {
+                    if (videoRef.current && canvasRef.current && ambientMode && !videoRef.current.paused && !videoRef.current.ended) {
+                        const ctx = canvasRef.current.getContext('2d', { alpha: false });
+                        ctx.drawImage(videoRef.current, 0, 0, canvasRef.current.width, canvasRef.current.height);
+                    }
+                    animationFrameId = requestAnimationFrame(drawAmbientLight);
+                };
+                if (ambientMode && isPlaying) {
+                    drawAmbientLight();
+                } else if (!ambientMode && canvasRef.current) {
+                    const ctx = canvasRef.current.getContext('2d');
+                    ctx.fillStyle = '#000000';
+                    ctx.fillRect(0, 0, canvasRef.current.width, canvasRef.current.height);
+                }
+                return () => cancelAnimationFrame(animationFrameId);
+            }, [isPlaying, ambientMode, videoSrc]);
+
+            // --- Audio Visualizer Logic ---
+            const initAudio = () => {
+                if (!videoRef.current || audioContextRef.current) return;
+
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioContext();
+                audioContextRef.current = ctx;
+
+                const analyser = ctx.createAnalyser();
+                analyser.fftSize = 256;
+                analyserRef.current = analyser;
+
+                try {
+                    // Prevent error if source already connected (though refs should handle this)
+                    if (!sourceRef.current) {
+                        const source = ctx.createMediaElementSource(videoRef.current);
+                        source.connect(analyser);
+                        analyser.connect(ctx.destination);
+                        sourceRef.current = source;
+                    }
+                } catch (e) {
+                    console.error("Audio connection error:", e);
+                }
+            };
+
+            // Initialize/Resume Audio on Play
+            useEffect(() => {
+                if (isPlaying) {
+                    if (!audioContextRef.current) {
+                        initAudio();
+                    }
+                    if (audioContextRef.current?.state === 'suspended') {
+                        audioContextRef.current.resume();
+                    }
+                }
+            }, [isPlaying]);
+
+            // Draw Visualizer Loop
+            useEffect(() => {
+                let animationId;
+                
+                const drawVisualizer = () => {
+                    if (!visualizerRef.current || !analyserRef.current || !isPlaying || !isVisualizerOn) {
+                        if (visualizerRef.current && (!isPlaying || !isVisualizerOn)) {
+                             const ctx = visualizerRef.current.getContext('2d');
+                             ctx.clearRect(0, 0, visualizerRef.current.width, visualizerRef.current.height);
+                        }
+                        // Still loop if just paused to clear, but stop if not needed? 
+                        // It's cleaner to keep loop running if isPlaying is true but just conditionally draw
+                        if (isPlaying && isVisualizerOn) animationId = requestAnimationFrame(drawVisualizer);
+                        return;
+                    }
+                    
+                    const canvas = visualizerRef.current;
+                    const ctx = canvas.getContext('2d');
+                    const bufferLength = analyserRef.current.frequencyBinCount;
+                    const dataArray = new Uint8Array(bufferLength);
+                    
+                    analyserRef.current.getByteFrequencyData(dataArray);
+                    
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    
+                    // Visualizer Settings
+                    const barWidth = (canvas.width / bufferLength) * 2.5;
+                    let barHeight;
+                    let x = 0;
+                    
+                    for(let i = 0; i < bufferLength; i++) {
+                        // Smooth high frequencies cut
+                        if (i > bufferLength * 0.7) break; 
+                        
+                        barHeight = dataArray[i] / 255 * canvas.height * 0.8; // Scale to canvas height
+
+                        // Create gradient for bars (Aurora Colors)
+                        const gradient = ctx.createLinearGradient(0, canvas.height, 0, canvas.height - barHeight);
+                        gradient.addColorStop(0, 'rgba(129, 140, 248, 0.9)'); // Indigo-400
+                        gradient.addColorStop(0.5, 'rgba(168, 85, 247, 0.7)'); // Purple-500
+                        gradient.addColorStop(1, 'rgba(232, 121, 249, 0)');   // Pink-400 fading out
+
+                        ctx.fillStyle = gradient;
+                        // Draw bar
+                        ctx.fillRect(x, canvas.height - barHeight, barWidth, barHeight);
+                        
+                        x += barWidth + 2; // Spacing
+                    }
+                    
+                    animationId = requestAnimationFrame(drawVisualizer);
+                };
+
+                if (isPlaying && isVisualizerOn) {
+                    drawVisualizer();
+                }
+
+                return () => cancelAnimationFrame(animationId);
+            }, [isPlaying, isVisualizerOn]);
+
+            // Visual Feedback Helper
+            const showFeedback = (icon, text) => {
+                setFeedback({ show: true, icon, text });
+                if (feedbackTimeoutRef.current) clearTimeout(feedbackTimeoutRef.current);
+                feedbackTimeoutRef.current = setTimeout(() => {
+                    setFeedback(prev => ({ ...prev, show: false }));
+                }, 800);
+            };
+
+            // Video Event Handlers
+            const togglePlay = useCallback(() => {
+                if (videoRef.current) {
+                    if (isPlaying) {
+                        videoRef.current.pause();
+                        showFeedback(<Pause size={48} fill="white" />, "暫停");
+                    } else {
+                        videoRef.current.play();
+                        showFeedback(<Play size={48} fill="white" />, "播放");
+                    }
+                    setIsPlaying(!isPlaying);
+                }
+            }, [isPlaying]);
+
+            const handleTimeUpdate = () => {
+                if (videoRef.current) {
+                    setCurrentTime(videoRef.current.currentTime);
+                }
+            };
+
+            const handleLoadedMetadata = () => {
+                if (videoRef.current) {
+                    setDuration(videoRef.current.duration);
+                    videoRef.current.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
+                }
+            };
+
+            const handleSeek = (e) => {
+                const time = parseFloat(e.target.value);
+                if (videoRef.current) {
+                    videoRef.current.currentTime = time;
+                    setCurrentTime(time);
+                }
+            };
+
+            const handleVolumeChange = (e) => {
+                const vol = parseFloat(e.target.value);
+                setVolume(vol);
+                if (videoRef.current) {
+                    videoRef.current.volume = vol;
+                    setIsMuted(vol === 0);
+                }
+            };
+
+            const toggleMute = () => {
+                if (videoRef.current) {
+                    videoRef.current.muted = !isMuted;
+                    setIsMuted(!isMuted);
+                    if (!isMuted) {
+                        setVolume(0);
+                        showFeedback(<VolumeX size={48} />, "靜音");
+                    } else {
+                        setVolume(1);
+                        videoRef.current.volume = 1;
+                        showFeedback(<Volume2 size={48} />, "取消靜音");
+                    }
+                }
+            };
+
+            const toggleFullscreen = () => {
+                if (!isFullscreen) {
+                    if (containerRef.current?.requestFullscreen) {
+                        containerRef.current.requestFullscreen().catch((err) => {
+                            console.warn("Native fullscreen restricted, switching to CSS mode.");
+                        });
+                    }
+                    setIsFullscreen(true);
+                } else {
+                    if (document.exitFullscreen && document.fullscreenElement) {
+                        document.exitFullscreen().catch((err) => console.warn(err));
+                    }
+                    setIsFullscreen(false);
+                }
+            };
+
+            const togglePiP = async () => {
+                try {
+                    if (document.pictureInPictureElement) {
+                        await document.exitPictureInPicture();
+                    } else if (videoRef.current && videoRef.current !== document.pictureInPictureElement) {
+                        await videoRef.current.requestPictureInPicture();
+                    }
+                } catch (error) {
+                    console.error("PiP failed", error);
+                    showFeedback(<span className="text-xl">⚠️</span>, "不支援畫中畫");
+                }
+            };
+
+            const toggleMirror = () => {
+                setIsMirrored(!isMirrored);
+                showFeedback(<FlipHorizontal size={48} />, !isMirrored ? "鏡像開啟" : "鏡像關閉");
+            };
+
+            const toggleLoop = () => {
+                const newLoopState = !isLooping;
+                setIsLooping(newLoopState);
+                if (videoRef.current) {
+                    videoRef.current.loop = newLoopState;
+                }
+                showFeedback(<Repeat size={48} />, newLoopState ? "循環播放" : "單次播放");
+            };
+            
+            const toggleVisualizer = () => {
+                setIsVisualizerOn(!isVisualizerOn);
+                showFeedback(<BarChart2 size={48} />, !isVisualizerOn ? "頻譜開啟" : "頻譜關閉");
+            };
+
+            useEffect(() => {
+                const handleFullscreenChange = () => {
+                    setIsFullscreen(!!document.fullscreenElement);
+                };
+                document.addEventListener('fullscreenchange', handleFullscreenChange);
+                return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+            }, []);
+
+            const cyclePlaybackRate = () => {
+                const rates = [0.5, 1.0, 1.25, 1.5, 2.0];
+                const currentIndex = rates.indexOf(playbackRate);
+                const nextRate = rates[(currentIndex + 1) % rates.length];
+                setPlaybackRate(nextRate);
+                if (videoRef.current) {
+                    videoRef.current.playbackRate = nextRate;
+                }
+                showFeedback(<span className="text-3xl font-bold">{nextRate}x</span>, "速度");
+            };
+
+            const cycleFilter = () => {
+                const nextIndex = (filterIndex + 1) % FILTERS.length;
+                setFilterIndex(nextIndex);
+                showFeedback(<Wand2 size={48} />, FILTERS[nextIndex].name);
+            };
+
+            const takeSnapshot = () => {
+                if (!videoRef.current) return;
+                
+                const canvas = document.createElement('canvas');
+                canvas.width = videoRef.current.videoWidth;
+                canvas.height = videoRef.current.videoHeight;
+                const ctx = canvas.getContext('2d');
+                
+                if (isMirrored) {
+                    ctx.translate(canvas.width, 0);
+                    ctx.scale(-1, 1);
+                }
+
+                if (filterIndex !== 0) {
+                     ctx.filter = getComputedStyle(videoRef.current).filter;
+                }
+                
+                ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+                
+                const dataUrl = canvas.toDataURL('image/png');
+                const link = document.createElement('a');
+                link.download = `snapshot-${Date.now()}.png`;
+                link.href = dataUrl;
+                link.click();
+                
+                showFeedback(<Camera size={48} />, "已截圖");
+            };
+
+            useEffect(() => {
+                const handleKeyDown = (e) => {
+                    if (!videoSrc) return;
+                    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+                        e.preventDefault();
+                    }
+                    switch(e.code) {
+                        case 'Space':
+                        case 'k': togglePlay(); break;
+                        case 'KeyF': toggleFullscreen(); break;
+                        case 'ArrowRight': 
+                           if (videoRef.current) {
+                               videoRef.current.currentTime += 10;
+                               showFeedback(<FastForward size={48} />, "+10s");
+                           }
+                           break;
+                        case 'ArrowLeft': 
+                           if (videoRef.current) {
+                               videoRef.current.currentTime -= 10;
+                               showFeedback(<Rewind size={48} />, "-10s");
+                           }
+                           break;
+                        case 'KeyM': toggleMute(); break;
+                        case 'KeyP': togglePiP(); break;
+                        case 'KeyV': toggleVisualizer(); break; // New Shortcut
+                    }
+                };
+                window.addEventListener('keydown', handleKeyDown);
+                return () => window.removeEventListener('keydown', handleKeyDown);
+            }, [videoSrc, isPlaying, isFullscreen, togglePlay, isMirrored, isVisualizerOn]);
+
+            const handleMouseMove = () => {
+                setShowControls(true);
+                if (controlsTimeoutRef.current) {
+                    clearTimeout(controlsTimeoutRef.current);
+                }
+                controlsTimeoutRef.current = setTimeout(() => {
+                    if (isPlaying) {
+                        setShowControls(false);
+                    }
+                }, 2500);
+            };
+
+            const formatTime = (time) => {
+                const minutes = Math.floor(time / 60);
+                const seconds = Math.floor(time % 60);
+                return `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+            };
+
+            const skip = (amount) => {
+                if (videoRef.current) {
+                    videoRef.current.currentTime += amount;
+                }
+            };
+
+            return (
+                <div 
+                    ref={containerRef}
+                    className={`${isFullscreen ? 'fixed inset-0 z-50' : 'relative w-full h-screen'} overflow-hidden flex flex-col items-center justify-center bg-black font-sans transition-colors duration-500 selection:bg-indigo-500/30`}
+                    onMouseMove={handleMouseMove}
+                    onMouseLeave={() => isPlaying && setShowControls(false)}
+                >
+                    
+                    {/* Ambient Background Layer */}
+                    <canvas 
+                        ref={canvasRef} 
+                        width={32} 
+                        height={18}
+                        className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 ${ambientMode && videoSrc ? 'opacity-60 blur-3xl scale-110' : 'opacity-0'}`}
+                    />
+                    
+                    {/* Dark Overlay for contrast */}
+                    <div className={`absolute inset-0 bg-black/40 backdrop-blur-[2px] transition-all duration-500 ${!videoSrc ? 'bg-gray-900' : ''}`} />
+
+                    {/* Hidden Input */}
+                    <input 
+                        type="file" 
+                        ref={fileInputRef}
+                        onChange={handleFileChange} 
+                        accept="video/*" 
+                        className="hidden" 
+                    />
+
+                    {/* Main Content Area */}
+                    {!videoSrc ? (
+                        // Empty State
+                        <div className="z-10 relative flex flex-col items-center justify-center p-12 border-2 border-dashed border-white/20 rounded-3xl bg-white/5 backdrop-blur-md hover:bg-white/10 transition-all duration-300 group max-w-lg text-center cursor-pointer animate-fade-in"
+                             onClick={() => fileInputRef.current?.click()}>
+                            <div className="w-20 h-20 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center mb-6 shadow-lg shadow-indigo-500/30 group-hover:scale-110 transition-transform">
+                                <FileVideo className="w-10 h-10 text-white" />
+                            </div>
+                            <h1 className="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-indigo-200 to-purple-200 mb-2">
+                                選擇影片檔案
+                            </h1>
+                            <p className="text-gray-400 mb-6">點擊選取或將檔案拖曳至此處<br/><span className="text-xs opacity-50">支援 MP4, WebM, OGG</span></p>
+                            <button className="px-8 py-3 bg-white text-black font-semibold rounded-full hover:bg-gray-200 transition-colors shadow-lg">
+                                瀏覽檔案
+                            </button>
+                        </div>
+                    ) : (
+                        // Video Player Container
+                        <div className={`z-20 relative w-full ${isFullscreen ? 'h-full' : 'max-w-6xl aspect-video'} bg-black rounded-xl shadow-2xl shadow-black/50 overflow-hidden group border border-white/10 transition-all duration-500`}>
+                            
+                            {/* The Video */}
+                            <video
+                                ref={videoRef}
+                                src={videoSrc}
+                                className={`w-full h-full object-contain cursor-pointer transition-all duration-500 ${FILTERS[filterIndex].id} ${isMirrored ? 'video-mirror' : ''} relative z-10`}
+                                onClick={togglePlay}
+                                onTimeUpdate={handleTimeUpdate}
+                                onLoadedMetadata={handleLoadedMetadata}
+                                onEnded={() => setIsPlaying(false)}
+                                onDoubleClick={toggleFullscreen}
+                            />
+                            
+                            {/* Audio Visualizer Canvas (Behind controls, bottom of video) */}
+                            <canvas 
+                                ref={visualizerRef}
+                                width={800}
+                                height={200}
+                                className={`absolute bottom-0 left-0 w-full h-[25%] pointer-events-none transition-opacity duration-500 z-30 ${isVisualizerOn ? 'opacity-80' : 'opacity-0'}`}
+                            />
+
+                            {/* Center Visual Feedback */}
+                            {feedback.show && (
+                                <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-50">
+                                    <div className="bg-black/60 backdrop-blur-md rounded-2xl p-6 flex flex-col items-center justify-center animate-fade-in">
+                                        <div className="text-white mb-2">{feedback.icon}</div>
+                                        <div className="text-white font-bold text-lg">{feedback.text}</div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Big Play Button */}
+                            {(!isPlaying || showControls) && !feedback.show && (
+                                <div 
+                                    className={`absolute inset-0 flex items-center justify-center pointer-events-none transition-opacity duration-300 z-30 ${!isPlaying ? 'opacity-100' : 'opacity-0'}`}
+                                >
+                                    <div className="w-24 h-24 rounded-full bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20 shadow-2xl hover:scale-110 transition-transform duration-300">
+                                        {isPlaying ? <Pause className="w-10 h-10 text-white fill-current" /> : <Play className="w-10 h-10 text-white fill-current ml-2" />}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Floating Control Island */}
+                            <div className={`absolute bottom-6 left-4 right-4 md:left-1/2 md:-translate-x-1/2 md:w-[95%] md:max-w-4xl transition-all duration-500 transform z-40 ${showControls ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0 pointer-events-none'}`}>
+                                <div className="bg-black/60 backdrop-blur-xl border border-white/10 rounded-2xl p-4 shadow-2xl shadow-black/50">
+                                    
+                                    {/* Progress Bar */}
+                                    <div className="group/progress relative h-1.5 w-full bg-white/10 rounded-full cursor-pointer mb-4 hover:h-2.5 transition-all">
+                                        <div 
+                                            className="absolute top-0 left-0 h-full rounded-full bg-indigo-500 opacity-50 blur-sm transition-all duration-300"
+                                            style={{ width: `${(currentTime / duration) * 100}%` }}
+                                        />
+                                        <div 
+                                            className="absolute top-0 left-0 h-full bg-gradient-to-r from-indigo-400 via-purple-400 to-indigo-400 bg-[length:200%_100%] animate-gradient-x rounded-full pointer-events-none"
+                                            style={{ width: `${(currentTime / duration) * 100}%` }}
+                                        />
+                                        <input
+                                            type="range"
+                                            min="0"
+                                            max={duration || 100}
+                                            value={currentTime}
+                                            onChange={handleSeek}
+                                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                        />
+                                    </div>
+
+                                    <div className="flex items-center justify-between gap-2 md:gap-4">
+                                        {/* Left Controls */}
+                                        <div className="flex items-center space-x-1 md:space-x-4">
+                                            <button onClick={togglePlay} className="hover:text-indigo-400 text-white transition-colors p-2 hover:bg-white/5 rounded-full">
+                                                {isPlaying ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
+                                            </button>
+                                            
+                                            <div className="hidden sm:flex items-center space-x-1 text-white/80 hover:text-white transition-colors">
+                                                <button onClick={() => skip(-10)} className="hover:text-indigo-300 p-2 hover:bg-white/5 rounded-full"><Rewind size={18} /></button>
+                                                <button onClick={() => skip(10)} className="hover:text-indigo-300 p-2 hover:bg-white/5 rounded-full"><FastForward size={18} /></button>
+                                            </div>
+
+                                            <div className="flex items-center space-x-2 group/volume relative pl-2">
+                                                <button onClick={toggleMute} className="text-white hover:text-indigo-400 transition-colors z-10">
+                                                    {isMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+                                                </button>
+                                                <div className="w-0 overflow-hidden group-hover/volume:w-20 transition-all duration-300 ease-out flex items-center">
+                                                    <input
+                                                        type="range"
+                                                        min="0"
+                                                        max="1"
+                                                        step="0.05"
+                                                        value={volume}
+                                                        onChange={handleVolumeChange}
+                                                        className="w-full h-1 bg-white/30 rounded-lg appearance-none cursor-pointer ml-2"
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <span className="hidden md:inline text-xs text-white/50 font-mono tracking-wider">
+                                                {formatTime(currentTime)} / {formatTime(duration)}
+                                            </span>
+                                        </div>
+
+                                        {/* Right Controls */}
+                                        <div className="flex items-center space-x-1 sm:space-x-2">
+                                            <div className="hidden lg:block max-w-[150px] truncate text-xs text-white/40 border border-white/5 px-3 py-1 rounded-full bg-white/5 mr-2">
+                                                {fileName}
+                                            </div>
+
+                                            {/* Tool Group 1 */}
+                                            <button onClick={toggleLoop} className={`p-2 rounded-full transition-all hover:scale-110 ${isLooping ? 'text-green-300 bg-green-500/20' : 'text-white/40 hover:text-white hover:bg-white/5'}`} title="循環播放"><Repeat size={18} /></button>
+                                            <button onClick={toggleMirror} className={`p-2 rounded-full transition-all hover:scale-110 ${isMirrored ? 'text-blue-300 bg-blue-500/20' : 'text-white/40 hover:text-white hover:bg-white/5'}`} title="鏡像翻轉"><FlipHorizontal size={18} /></button>
+                                            <button onClick={cycleFilter} className={`p-2 rounded-full transition-all hover:scale-110 ${filterIndex !== 0 ? 'text-pink-300 bg-pink-500/20' : 'text-white/40 hover:text-white hover:bg-white/5'}`} title="濾鏡"><Wand2 size={18} /></button>
+                                            
+                                            <div className="w-px h-4 bg-white/10 mx-1"></div>
+
+                                            {/* Tool Group 2 */}
+                                            <button onClick={toggleVisualizer} className={`p-2 rounded-full transition-all hover:scale-110 ${isVisualizerOn ? 'text-indigo-300 bg-indigo-500/20 shadow-[0_0_10px_rgba(129,140,248,0.4)]' : 'text-white/40 hover:text-white hover:bg-white/5'}`} title="頻譜開關 (V)"><BarChart2 size={18} /></button>
+                                            <button onClick={takeSnapshot} className="text-white/40 hover:text-white p-2 hover:bg-white/5 rounded-full" title="截圖"><Camera size={18} /></button>
+                                            <button onClick={togglePiP} className="text-white/40 hover:text-white p-2 hover:bg-white/5 rounded-full" title="畫中畫"><PictureInPicture size={18} /></button>
+                                            <button onClick={() => setAmbientMode(!ambientMode)} className={`p-2 rounded-full transition-all hover:scale-110 ${ambientMode ? 'text-purple-300 bg-purple-500/20' : 'text-white/40 hover:text-white hover:bg-white/5'}`} title="環境光效"><Sun size={18} /></button>
+                                            
+                                            <button onClick={cyclePlaybackRate} className="text-white/70 hover:text-white w-8 text-center font-bold text-xs p-1 hover:bg-white/5 rounded-md" title="速度">{playbackRate}x</button>
+                                            <button onClick={() => fileInputRef.current?.click()} className="text-white/70 hover:text-white p-2 hover:bg-white/5 rounded-full" title="開啟"><Upload size={18} /></button>
+                                            <button onClick={toggleFullscreen} className="text-white/70 hover:text-white p-2 hover:bg-white/5 rounded-full" title="全螢幕">{isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />} </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Footer Info */}
+                    <div className={`absolute bottom-4 right-6 text-white/10 text-[10px] font-light tracking-[0.2em] pointer-events-none transition-opacity ${showControls ? 'opacity-100' : 'opacity-0'}`}>
+                        AURORA • PLAYER
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<AuroraPlayer />);
+    </script>
+</body>
+</html>

@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <!-- FIX: Favicon - 連結到您上傳的 .png 檔案。如果您有 .ico，請改為 .ico。 -->
+    <link rel="icon" type="image/png" href="inmage.png">
+    
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>填空題問答測驗 - 極簡學習版</title>
+    
+    <!-- 載入編譯後的 CSS 檔案 - 加固 type 屬性 -->
+    <link href="output.css" rel="stylesheet" type="text/css">
+
+</head>
+<body class="p-4 md:p-8 min-h-screen flex items-center justify-center">
+
+    <!-- 佈局調整: 根據螢幕大小調整最大寬度，確保響應式設計 -->
+    <div id="app-container" class="w-full sm:max-w-xl md:max-w-3xl lg:max-w-4xl p-6 md:p-10 rounded-xl container-card">
+        <h1 id="main-title" class="text-3xl font-bold text-center mb-8 color-primary">
+            測驗學習系統
+        </h1>
+        <p class="text-xs text-center text-gray-500 mb-6">
+            用戶 ID: <span id="user-id-display" class="font-medium">Connecting...</span>
+        </p>
+        
+        <!-- Loading Screen -->
+        <div id="loading-screen" class="flex flex-col items-center justify-center h-48">
+            <div class="spinner mb-4 border-t-blue-500 border-gray-200"></div>
+            <p class="color-primary font-medium">系統載入中...</p>
+        </div>
+
+        <!-- 0. 題庫管理器 (Bank Manager) -->
+        <div id="bank-manager-section" class="hidden space-y-6">
+            
+            <!-- 新增刷新按鈕和標題的彈性佈局 -->
+            <div class="flex justify-between items-center border-b pb-2">
+                <h2 class="text-xl font-semibold color-primary">
+                    題庫管理中心
+                </h2>
+                <!-- 刷新按鈕 -->
+                <button onclick="window.loadBankNames()" 
+                    class="py-2 px-4 button-primary text-sm flex items-center space-x-1"
+                    title="重新整理題庫列表">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.9 5.099V7a1 1 0 01-2 0V3a1 1 0 011-1zm12.9 6.283a1 1 0 011.092.715 8.002 8.002 0 01-14.733 4.298 1 1 0 11.956-1.745A6.002 6.002 0 0015.1 8.892V11a1 1 0 012 0v4a1 1 0 01-1 1h-5a1 1 0 010-2h1.86a8.002 8.002 0 01-13.627-4.298 1 1 0 01.715-1.092 1 1 0 011.092.715z" clip-rule="evenodd" />
+                    </svg>
+                    <span>刷新</span>
+                </button>
+            </div>
+            
+            <!-- 錯誤訊息顯示區 -->
+            <div id="manager-feedback" class="hidden error-message-card p-3 rounded-lg text-sm text-center font-medium">
+                <!-- Message will be inserted here -->
+            </div>
+            
+            <!-- NEW: Google Sign-In Section -->
+            <div id="google-sign-in-section" class="space-y-3 p-4 input-card hidden">
+                <button onclick="signInWithGoogle()" id="google-sign-in-button"
+                    class="w-full py-3 px-4 bg-blue-600 text-white rounded-lg shadow-md hover:bg-blue-700 flex items-center justify-center space-x-2">
+                    <svg class="w-5 h-5" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M44.5 20H42V19H24V29H38.5C37.3 32.7 34 35.5 30 36.5V40.5C35.5 39.4 40.5 35 43.5 29.5L44.5 28.5V24V20Z" fill="#4285F4"/>
+                        <path d="M24 44C33.9 44 42.4 39 46 32L40.5 29.5C38 33.2 33.3 35.5 28 35.5C21 35.5 15.1 30.7 13 24H9C11.5 33.3 19.8 40 29 40V44H24Z" fill="#34A853"/>
+                        <path d="M5 24C5 20 6.5 16.3 9 13L14 15.5C12.5 18.2 11.5 21 11.5 24C11.5 27 12.5 29.8 14 32.5L9 35C6.5 31.7 5 28 5 24Z" fill="#FBBC04"/>
+                        <path d="M9 13L14 15.5L16.5 13C19.5 9 24 6.5 29 6.5C33 6.5 36.5 8 39 10.5L43.5 6C40.5 3 35.5 0.5 29 0.5C19.8 0.5 11.5 7.2 9 16L14 18.5V13Z" fill="#EA4335"/>
+                        <path d="M44 20H24V29H44V20Z" fill="url(#paint0_linear_101_13)"/>
+                        <defs><linearGradient id="paint0_linear_101_13" x1="24" y1="24.5" x2="44" y2="24.5" gradientUnits="userSpaceOnUse"><stop stop-color="#FFFFFF" stop-opacity="0"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient></defs>
+                    </svg>
+                    <span>使用 Google 帳號登入 / 連結</span>
+                </button>
+                <p class="text-xs text-center text-gray-500">登入可確保數據永久綁定您的 Google 帳號。</p>
+            </div>
+
+
+            <p id="current-bank-display" class="text-lg text-gray-700">當前題庫: <span class="font-bold text-gray-900">未載入</span></p>
+
+            <div class="space-y-3 p-4 input-card">
+                <label for="new-bank-name" class="block text-sm font-medium text-gray-600">新增題庫名稱 (僅限英數字)</label>
+                <input type="text" id="new-bank-name"
+                    class="w-full p-2 border rounded-md"
+                    placeholder="輸入新題庫名稱">
+                <button onclick="createNewBank()" id="create-bank-button"
+                    class="w-full py-2 px-4 button-primary rounded-lg shadow-md mt-2" disabled>
+                    <span>建立並啟用</span>
+                </button>
+            </div>
+
+            <!-- 主題庫列表 -->
+            <div class="space-y-4 p-4 input-card">
+                <h3 class="text-lg font-semibold border-b pb-1 color-primary">主題題庫</h3>
+                <div id="master-bank-list" class="space-y-2 max-h-48 overflow-y-auto">
+                    <p class="text-gray-500">掃描中...</p>
+                </div>
+            </div>
+
+            <!-- 錯題庫列表 -->
+            <div class="space-y-4 p-4 input-card border-l-4 border-red-300">
+                <h3 class="text-lg font-semibold color-danger border-b pb-1">錯題紀錄 (歷史記錄)</h3>
+                <div id="error-bank-list" class="space-y-2 max-h-48 overflow-y-auto">
+                    <p class="text-gray-500">無錯題紀錄。</p>
+                </div>
+            </div>
+
+            <button onclick="hideBankManager()" id="continue-bank-button"
+                class="w-full py-3 px-4 button-secondary rounded-lg shadow-lg">
+                <span>繼續使用當前載入的題庫</span>
+            </button>
+        </div>
+
+
+        <!-- 1. 測驗設定區 (Q&A 輸入) --><div id="setup-section" class="hidden space-y-6">
+            <h2 class="text-xl font-semibold border-b pb-2 color-primary">
+                測驗數據配置
+                <span id="active-bank-name" class="font-bold text-gray-700 float-right"></span>
+            </h2>
+
+            <div id="error-bank-info" class="text-center font-medium text-lg hidden p-2 border border-red-500 bg-red-50 rounded-lg text-red-700">
+                <p class="font-bold">--- 錯題庫複習模式：無法編輯題目 ---</p>
+            </div>
+
+            <div id="qa-list" class="space-y-4">
+                <!-- Q&A 輸入卡片將在此處動態生成 --></div>
+
+            <button onclick="addQAPair()"
+                class="w-full py-3 px-4 button-primary rounded-lg shadow-md">
+                <span>+ 新增一組問題與答案</span>
+            </button>
+
+            <button onclick="startQuiz()" id="start-button"
+                class="w-full mt-6 py-3 px-4 button-secondary rounded-lg shadow-lg disabled:opacity-50"
+                disabled>
+                <span>開始測驗</span>
+            </button>
+            <p id="qa-count-message" class="text-sm text-center color-danger hidden">
+                [ 錯誤: 數據不足 ] 至少需要一組完整的 Q&A。
+            </p>
+            <button onclick="showBankManager()"
+                class="w-full py-2 px-4 bg-gray-200 text-gray-700 rounded-lg shadow-sm text-sm mt-4 hover:bg-gray-300 transition duration-150">
+                <span>管理題庫 / 儲存</span>
+            </button>
+        </div>
+
+        <!-- 2. 測驗進行區 --><div id="quiz-section" class="hidden space-y-6">
+            <div class="flex justify-between items-center mb-4 border-b pb-2">
+                <h2 class="text-2xl font-semibold color-primary">
+                    測驗進行中
+                </h2>
+                <span id="progress-text" class="text-lg font-medium text-gray-600"></span>
+            </div>
+
+            <div class="p-6 rounded-xl quiz-question-box">
+                <p class="text-lg font-medium text-gray-500 mb-2">問題:</p>
+                <p id="question-text" class="text-xl font-bold text-gray-800">載入問題...</p>
+            </div>
+
+            <label for="answer-input" class="block text-lg font-medium text-gray-700 mt-4">您的答案:</label>
+            <input type="text" id="answer-input"
+                class="w-full p-3 border-2 rounded-lg text-lg"
+                placeholder="在此輸入答案..." onkeydown="handleEnter(event)">
+
+            <div id="feedback-area" class="min-h-12 text-center py-2 rounded-lg font-semibold transition duration-300 text-gray-900">
+                <!-- 測驗結果回饋將顯示在此處 --></div>
+
+            <button onclick="submitAnswer()" id="quiz-button"
+                class="w-full py-3 px-4 button-primary rounded-lg shadow-lg">
+                <span>送出答案</span>
+            </button>
+        </div>
+
+        <!-- 3. 結果顯示區 --><div id="result-section" class="hidden text-center space-y-6">
+            <h2 class="text-3xl font-bold color-success">
+                測驗完成！
+            </h2>
+            <div class="p-6 rounded-xl shadow-lg border border-gray-200 bg-white">
+                <p class="text-xl text-gray-600">您的成績:</p>
+                <p id="final-score" class="text-6xl font-extrabold mt-2 color-primary">--/--</p>
+            </div>
+
+            <button id="review-mistakes-button" onclick="startErrorBankQuiz()"
+                class="w-full py-3 px-4 button-error-review rounded-lg shadow-lg hidden">
+                <span>複習錯題 (0 題錯誤)</span>
+            </button>
+
+            <div class="text-left p-6 rounded-lg shadow-inner bg-gray-50 border border-gray-200">
+                <h3 class="text-xl font-semibold mb-3 color-primary border-b pb-1">
+                    答案回顧
+                </h3>
+                <div id="review-list" class="space-y-3">
+                    <!-- 答案回顧列表將在此處顯示 --></div>
+            </div>
+
+            <button onclick="showBankManager()"
+                class="w-full py-3 px-4 bg-gray-200 text-gray-700 rounded-lg shadow-sm hover:bg-gray-300">
+                <span>管理題庫 / 新測驗</span>
+            </button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp, FirebaseError } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, getDoc, collection, deleteDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global Firebase vars
+        let db;
+        let auth;
+        let userId;
+        let appId;
+        let isAuthReady = false;
+        // NEW: Flag to prevent double sign-in attempts
+        let isSigningIn = false;
+        
+        // Global variable to manage listener subscription
+        let unsubscribeFromBank = null; 
+
+        // Quiz Bank State
+        let currentBankId = 'default_bank'; // Unique slugified ID for the active bank
+        let currentBankName = '預設題庫'; // Display name for the active bank
+        let allAvailableBanks = []; // NEW: Array of ALL {id, name, isError}
+        let isErrorBankActive = false; 
+
+        // Core App State
+        let qaPairs = [];
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let quizQuestions = []; 
+
+        // --- DOM Elements ---
+        const setupSection = document.getElementById('setup-section');
+        const quizSection = document.getElementById('quiz-section');
+        const resultSection = document.getElementById('result-section');
+        const bankManagerSection = document.getElementById('bank-manager-section');
+        const loadingScreen = document.getElementById('loading-screen');
+        const qaList = document.getElementById('qa-list');
+        const startButton = document.getElementById('start-button');
+        const qaCountMessage = document.getElementById('qa-count-message');
+        const newBankNameInput = document.getElementById('new-bank-name');
+        const createBankButton = document.getElementById('create-bank-button');
+        const masterBankList = document.getElementById('master-bank-list'); // NEW
+        const errorBankList = document.getElementById('error-bank-list');   // NEW
+        const currentBankDisplay = document.getElementById('current-bank-display');
+        const activeBankNameDisplay = document.getElementById('active-bank-name');
+        const continueBankButton = document.getElementById('continue-bank-button');
+        const userIdDisplay = document.getElementById('user-id-display');
+        const errorBankInfo = document.getElementById('error-bank-info');
+        const reviewMistakesButton = document.getElementById('review-mistakes-button');
+        const managerFeedback = document.getElementById('manager-feedback'); // NEW
+        const googleSignInSection = document.getElementById('google-sign-in-section'); // NEW
+        const googleSignInButton = document.getElementById('google-sign-in-button'); // NEW
+
+        // Utility functions
+        let saveTimeout;
+        function debounceSave() {
+            if (!isAuthReady || !userId || currentBankId === 'loading' || currentBankId === 'default_bank') return;
+            if (saveTimeout) clearTimeout(saveTimeout);
+            saveTimeout = setTimeout(saveQuizBank, 1500); // Save after 1.5 seconds of inactivity
+        }
+
+        function slugify(text) {
+            return text.toLowerCase()
+                .trim()
+                .replace(/[^a-z0-9\u4e00-\u9fa5 -]/g, '')
+                .replace(/\s+/g, '-')
+                .replace(/--+/g, '-');
+        }
+        
+        /**
+         * 取得主題庫或錯題庫的 ID
+         * @param {string} baseId - 基礎題庫 ID (不含 -error)
+         * @param {boolean} isError - 是否為錯題庫
+         * @returns {string} 完整的 ID
+         */
+        function getBankId(baseId, isError = false) {
+             // 修正: 由於要使用時間戳，我們將不再使用這個簡單的 -error 後綴。
+             // 這個函式現在主要用於獲取錯題的「根 ID」，用於分類。
+            return isError ? `${baseId}-error-log` : baseId; 
+        }
+        
+        /**
+         * 從錯題庫 ID 獲取基礎主題庫 ID
+         * @param {string} bankId - 錯題庫 ID (含時間戳)
+         * @returns {string} 基礎主題庫 ID
+         */
+        function getBaseBankId(bankId) {
+             // 修正: 獲取主 ID 的新邏輯
+            return bankId.split('-error-')[0];
+        }
+        
+        /**
+         * 檢查 ID 是否為錯題庫 (含時間戳)
+         * @param {string} bankId - 題庫 ID
+         * @returns {boolean}
+         */
+        function isErrorBank(bankId) {
+            return bankId.includes('-error-');
+        }
+        
+        /**
+         * Robustly fetches a Firestore document with exponential backoff.
+         */
+        async function robustGetDoc(docRef, maxRetries = 5, delay = 1000) {
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const docSnap = await getDoc(docRef);
+                    return docSnap;
+                } catch (error) {
+                    // Check for transient errors (like 'unavailable' or 'offline')
+                    if (i === maxRetries - 1 || !(error instanceof FirebaseError && (error.code === 'unavailable' || error.code === 'failed-precondition'))) {
+                        // If it's the last retry or not a transient error, throw it
+                        throw error;
+                    }
+                    console.warn(`[STORAGE] GetDoc failed (Retry ${i + 1}/${maxRetries}): ${error.message}. Retrying in ${delay}ms...`);
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2; // Exponential backoff
+                }
+            }
+            throw new Error("Maximum retries reached for getDoc.");
+        }
+        
+        /**
+         * Robustly performs an Auth action (like anonymous sign-in) with exponential backoff.
+         */
+        async function robustAuthAction(actionFn, maxRetries = 5, delay = 1000) {
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    return await actionFn();
+                } catch (error) {
+                    // **FIX: Re-throw specific errors immediately to prevent assertion failures and retry loops on unrecoverable errors.**
+                    if (error.code === 'auth/popup-blocked' || error.code === 'auth/cancelled-popup-request' || error.code === 'auth/popup-closed-by-user') {
+                        throw error;
+                    }
+                    
+                    // Only retry on transient/network-related errors
+                    if (i === maxRetries - 1 || !(error instanceof FirebaseError && (error.code === 'unavailable' || error.code === 'network-request-failed'))) {
+                        throw error;
+                    }
+                    console.warn(`[AUTH] Auth action failed (Retry ${i + 1}/${maxRetries}): ${error.message}. Retrying in ${delay}ms...`);
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2; 
+                }
+            }
+             throw new Error("Maximum retries reached for Auth action.");
+        }
+
+
+        // --- FIREBASE AND DATA PERSISTENCE ---
+
+        async function setupFirebase() {
+            userIdDisplay.textContent = 'Authenticating...';
+            currentBankId = 'loading';
+            loadingScreen.classList.remove('hidden');
+
+            try {
+                // HARDCODED CONFIG FOR GITHUB DEPLOYMENT
+                // --------------------------------------------------------
+                const GITHUB_FIREBASE_CONFIG = {
+                    apiKey: "AIzaSyC7y4p2TZkA5OfOwTTNPQwM6qhrruXZ-H4",
+                    authDomain: "databank-study.firebaseapp.com",
+                    projectId: "databank-study",
+                    storageBucket: "databank-study.firebasestorage.app",
+                    messagingSenderId: "127048581519",
+                    appId: "1:127048581519:web:f1424f735cded5ef8e4bfa" 
+                };
+                // --------------------------------------------------------
+                
+                // 優先使用 GITHUB_FIREBASE_CONFIG
+                const firebaseConfig = GITHUB_FIREBASE_CONFIG;
+                appId = firebaseConfig.appId || 'default-github-app-id'; 
+                
+                // 檢查配置是否有效
+                if (!firebaseConfig || !firebaseConfig.apiKey) {
+                    console.error("Firebase config is missing or invalid. Data persistence disabled.");
+                    isAuthReady = true;
+                    currentBankId = 'default_bank';
+                    loadingScreen.classList.add('hidden');
+                    window.showBankManager();
+                    return;
+                }
+
+                // Initialize App and Services
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                setLogLevel('debug');
+                
+                // Listen for Auth changes to update UI and trigger initial load
+                onAuthStateChanged(auth, async (user) => {
+                    // Mark Auth system ready regardless of success
+                    isAuthReady = true; 
+                    currentBankId = 'default_bank';
+                    isErrorBankActive = false;
+                    
+                    if (user) {
+                        // --- SUCCESSFUL AUTH ---
+                        userId = user.uid;
+                        // 修正顯示名稱
+                        const displayName = user.isAnonymous ? userId.substring(0, 8) + '... (訪客)' : (user.email ? user.email.substring(0, user.email.indexOf('@')) + ' (Google)' : userId.substring(0, 8) + ' (Google)');
+                        userIdDisplay.textContent = displayName;
+                        googleSignInSection.classList.toggle('hidden', !user.isAnonymous); 
+                        
+                        // Load data
+                        await window.loadBankNames(); 
+                        
+                    } else { 
+                        // --- FAILED AUTH ---
+                        userId = null; 
+                        userIdDisplay.textContent = 'Auth Failed / Not Logged In';
+                        googleSignInSection.classList.remove('hidden');
+
+                        // Display CRITICAL ERROR guidance
+                        console.error("CRITICAL FIREBASE ERROR: Authentication failed to secure a user session. Check Firebase Console Authentication and Security Rules.");
+                        managerFeedback.innerHTML = `
+                          [ 嚴重錯誤: 權限不足 ] 認證失敗，無法安全儲存數據。
+                          <br>請檢查您的 **Firebase Authentication** 是否啟用 **匿名登入**。
+                          <br>如果已啟用，請檢查 **Firestore 安全規則**，確保登入用戶 (Authenticated User) 允許存取 <code>/artifacts/{appId}/users/{userId}</code> 路徑。
+                        `;
+                        managerFeedback.classList.remove('hidden');
+                        
+                        // Initialize local non-persistent state
+                        qaPairs = [];
+                        window.addQAPair(true); 
+                    }
+
+                    loadingScreen.classList.add('hidden');
+                    window.showBankManager();
+                });
+
+                // Attempt anonymous sign-in only if no user is currently authenticated
+                if (!auth.currentUser) {
+                    try {
+                        // FIX: Use robustAuthAction for initial sign-in
+                        await robustAuthAction(() => signInAnonymously(auth));
+                    } catch (e) {
+                        console.error("Initial Anonymous Sign-In failed, relying on listener to report the final status.", e);
+                        // If anonymous sign-in fails here, the onAuthStateChanged listener will handle the error display
+                    }
+                }
+                
+
+            } catch (error) {
+                // Firebase Setup 發生致命錯誤
+                console.error("Firebase setup failed:", error);
+                userId = null; // 確保在致命錯誤時也是 null
+                userIdDisplay.textContent = 'Setup Failed!'; 
+                isAuthReady = true; 
+                currentBankId = 'default_bank';
+                loadingScreen.classList.add('hidden');
+                window.showBankManager();
+            }
+        }
+        
+        // NEW: Google Sign-In Function
+        window.signInWithGoogle = async function() {
+            managerFeedback.classList.add('hidden');
+
+            if (isSigningIn) {
+                console.log("Sign-in already in progress.");
+                return; // Prevent double-clicking
+            }
+            
+            // Set flag and disable button
+            isSigningIn = true;
+            googleSignInButton.disabled = true;
+
+            const provider = new GoogleAuthProvider();
+            
+            try {
+                // The anonymous user is automatically linked to the Google user
+                const action = () => signInWithPopup(auth, provider);
+                await robustAuthAction(action);
+                console.log("Google Sign-In process initiated/successful.");
+                // onAuthStateChanged listener handles the final UI update
+
+            } catch (error) {
+                console.error("Google Sign-In failed:", error);
+                
+                let errorMessage = `Google 登入失敗: ${error.message}`;
+                
+                // FIXED: Catch specific popup errors and provide user instructions
+                if (error.code === 'auth/popup-blocked') {
+                    errorMessage = "【彈出視窗已封鎖】 請允許瀏覽器為本網站彈出視窗，然後再試一次。";
+                } else if (error.code === 'auth/cancelled-popup-request' || error.code === 'auth/popup-closed-by-user') {
+                    errorMessage = "【登入已取消】 請在彈出視窗中完成 Google 登入。";
+                } else if (error.code === 'auth/internal-error' && error.message.includes('Pending promise')) {
+                    // Ignore or log the internal assertion error, but provide user-friendly message
+                    errorMessage = "【登入錯誤】 請稍候再試或刷新頁面。 (內部錯誤)";
+                }
+                
+                managerFeedback.innerHTML = `[ 錯誤 ] ${errorMessage}`;
+                managerFeedback.classList.remove('hidden');
+                
+            } finally {
+                // Reset flag and re-enable button after operation completes or fails
+                isSigningIn = false;
+                googleSignInButton.disabled = false;
+            }
+        }
+
+
+        function getBankCollectionRef() {
+            // FIX: 如果 userId 為 null，則返回 null，這會被 loadQuizBank 和 saveQuizBank 捕獲。
+            if (!db || !userId || !appId) return null; 
+            // FIX: Ensure the path is correct. Using 'artifacts/{appId}/users/{userId}/quiz_banks'
+            return collection(db, 'artifacts', appId, 'users', userId, 'quiz_banks');
+        }
+
+        function getBankDocRef(bankId) {
+            const colRef = getBankCollectionRef();
+            if (!colRef) return null;
+            return doc(colRef, bankId);
+        }
+
+        function getBankMetadataRef() {
+            if (!db || !userId || !appId) return null;
+            return doc(db, 'artifacts', appId, 'users', userId, 'metadata', 'quiz_banks_list');
+        }
+
+        // --- Bank Metadata Management ---
+
+        window.loadBankNames = async function() { // FIXED: Attached loadBankNames to window
+            if (!isAuthReady || !db || !userId) return; // **關鍵檢查：如果 userId 為 null 則退出**
+
+            const metadataRef = getBankMetadataRef();
+            // const docSnap = await getDoc(metadataRef); // OLD
+            const docSnap = await robustGetDoc(metadataRef); // NEW
+
+            if (docSnap.exists() && docSnap.data().banks) {
+                allAvailableBanks = docSnap.data().banks;
+            } else {
+                // 偵錯修正: 如果 metadata 不存在，檢查 default_bank 是否存在，如果存在則建立 metadata
+                const defaultBankDoc = await robustGetDoc(getBankDocRef('default_bank')); 
+                if (defaultBankDoc.exists()) {
+                    allAvailableBanks = [{ id: 'default_bank', name: '預設題庫', isError: false }];
+                    await saveBankMetadata(); // 如果 default_bank 存在但 metadata 不存在，則儲存 metadata
+                } else {
+                    allAvailableBanks = [];
+                }
+            }
+            renderBankList();
+        }
+
+        async function saveBankMetadata() {
+            if (!isAuthReady || !db || !userId) return;
+            const metadataRef = getBankMetadataRef();
+            
+            try {
+                // Ensure allAvailableBanks contains unique items before saving
+                const uniqueBanks = [];
+                const bankIds = new Set();
+                allAvailableBanks.forEach(bank => {
+                    if (!bankIds.has(bank.id)) {
+                        bankIds.add(bank.id);
+                        uniqueBanks.push(bank);
+                    }
+                });
+                
+                await setDoc(metadataRef, { banks: uniqueBanks, updatedAt: new Date().toISOString() });
+                console.log("[STORAGE] Bank metadata saved.");
+            } catch (e) {
+                console.error("[STORAGE] Error saving bank metadata:", e);
+            }
+        }
+        
+        // --- Data Saving and Loading ---
+
+        async function saveQuizBank() {
+            if (!isAuthReady || !db || !userId || currentBankId === 'loading') {
+                console.log("[STORAGE] Save skipped.");
+                return;
+            }
+
+            const docRef = getBankDocRef(currentBankId);
+            if (!docRef) {
+                console.error("[STORAGE] Could not get document reference for saving.");
+                return;
+            }
+
+            try {
+                // 偵錯修正: 確保只儲存有效題目
+                const pairsToSave = qaPairs.filter(p => p.question.trim() && p.answer.trim());
+                
+                await setDoc(docRef, {
+                    qaPairs: JSON.stringify(pairsToSave),
+                    name: currentBankName,
+                    updatedAt: new Date().toISOString(),
+                    // 修正: 使用 isErrorBank 檢查新的時間戳 ID
+                    isErrorBank: isErrorBank(currentBankId) 
+                }, { merge: true });
+                console.log(`[STORAGE] Bank '${currentBankName}' saved successfully. Total pairs: ${pairsToSave.length}`);
+            } catch (e) {
+                console.error("[STORAGE] Error saving quiz bank:", e);
+            }
+        }
+
+        async function loadQuizBank(bankId, bankName, isError = false) {
+            if (!isAuthReady || !db || !userId) return;
+            
+            if (unsubscribeFromBank) {
+                unsubscribeFromBank();
+                unsubscribeFromBank = null;
+            }
+
+            currentBankId = bankId;
+            currentBankName = bankName;
+            isErrorBankActive = isError; 
+            qaPairs = [];
+            renderQAList(true); 
+            
+            currentBankDisplay.innerHTML = `當前題庫: <span class="font-bold text-gray-900">${bankName}</span>`; // FIX: Removed tech-font and neon-yellow classes
+            activeBankNameDisplay.textContent = bankName;
+            errorBankInfo.classList.toggle('hidden', !isError);
+            managerFeedback.classList.add('hidden'); // Clear feedback on load
+
+            const docRef = getBankDocRef(bankId);
+            
+            try {
+                // const docSnap = await getDoc(docRef); // OLD
+                const docSnap = await robustGetDoc(docRef); // NEW
+                
+                if (docSnap.exists() && docSnap.data().qaPairs) {
+                    const loadedPairs = JSON.parse(docSnap.data().qaPairs);
+                    qaPairs = loadedPairs;
+                    renderQAList(true); 
+                    console.log(`[STORAGE] Bank '${bankName}' loaded from cloud. Total pairs: ${qaPairs.length}`);
+                } else {
+                    console.log(`[STORAGE] No data found for bank '${bankName}'. Starting fresh.`);
+                    if (qaPairs.length === 0 && !isError) window.addQAPair(true);
+                }
+            } catch(e) {
+                console.error("Initial doc load failed:", e);
+                // **重點修復:** 如果在載入數據庫時失敗，確保仍然呼叫 renderQAList(true) 來初始化介面。
+                // 這是為了處理舊數據庫結構可能導致的解析錯誤，但我們仍然需要確保 QA 列表被正確初始化。
+                renderQAList(true); // 重新呼叫一次，以確保即使加載失敗，qaPairs 仍然是空的且介面被清除。
+                if (qaPairs.length === 0 && !isError) window.addQAPair(true);
+            }
+            
+            // NEW LOGIC: Check for empty error bank after loading
+            if (isError && qaPairs.length === 0) {
+                 // If an error bank is empty, show feedback and revert to bank manager
+                managerFeedback.innerHTML = `[ WARNING: ERROR BANK EMPTY ] 錯題庫 ${bankName} 沒有任何題目。請先回主題庫進行測驗並產生錯題。`;
+                managerFeedback.classList.remove('hidden');
+                window.showBankManager(); 
+                return;
+            }
+
+
+            window.checkStartButton();
+            window.hideBankManager();
+            
+            // 偵錯修正: 確保 onSnapshot 監聽器僅用於同步，不應該導致 UI 閃爍或狀態被覆蓋
+            unsubscribeFromBank = onSnapshot(docRef, (snap) => {
+                 console.log(`[STORAGE] Snapshot received for ${bankName}, skipping full UI refresh to preserve input.`);
+                 // 可選: 如果需要實時同步 (但不建議用於編輯中的題庫，避免輸入覆蓋)
+                 // if (snap.exists() && snap.data().qaPairs) { qaPairs = JSON.parse(snap.data().qaPairs); }
+            }, (error) => {
+                console.error("[STORAGE] Error setting up snapshot listener:", error);
+            });
+        }
+        
+        // --- BANK MANAGER UI LOGIC ---
+
+        function renderBankList() {
+            masterBankList.innerHTML = '';
+            errorBankList.innerHTML = '';
+            let hasMasterBanks = false;
+            
+            // 修正: 重新定義分類邏輯
+            const masterBanks = allAvailableBanks.filter(bank => !isErrorBank(bank.id));
+            const errorBanks = allAvailableBanks.filter(bank => isErrorBank(bank.id));
+            
+            // 排序錯題庫，讓最新的顯示在前面
+            errorBanks.sort((a, b) => b.id.localeCompare(a.id)); 
+
+            // 1. Render Master Banks
+            if (masterBanks.length === 0) {
+                masterBankList.innerHTML = '<p class="text-gray-500">無主題題庫。請在上方新增一個！</p>'; // FIX: Translated text
+            } else {
+                hasMasterBanks = true;
+                masterBanks.forEach(bank => {
+                    const item = document.createElement('div');
+                    item.className = 'flex justify-between items-center p-2 rounded-md list-item-control hover:bg-gray-200 transition duration-150 cursor-pointer'; // FIX: Simplified classes
+                    
+                    const controls = document.createElement('div');
+                    controls.className = 'flex items-center space-x-2';
+
+                    // LOAD Button
+                    const loadBtn = document.createElement('button');
+                    loadBtn.className = 'text-sm bg-blue-100 text-blue-700 py-1 px-3 rounded-md hover:bg-blue-200'; // FIX: Flat design button
+                    loadBtn.textContent = '載入'; // FIX: Translated text
+                    loadBtn.onclick = () => window.loadSelectedBank(bank.id, bank.name);
+                    controls.appendChild(loadBtn);
+
+                    // DELETE Button
+                    // 偵錯修正: 預設題庫 (default_bank) 不應該顯示刪除按鈕
+                    if (bank.id !== currentBankId && bank.id !== 'default_bank') { 
+                        const deleteBtn = document.createElement('button');
+                        deleteBtn.className = 'text-sm bg-red-100 text-red-700 py-1 px-3 rounded-md hover:bg-red-200'; // FIX: Flat delete button
+                        deleteBtn.textContent = '刪除'; // FIX: Translated text
+                        deleteBtn.onclick = (e) => {
+                            e.stopPropagation(); // Stop propagation to prevent accidental load
+                            window.deleteBank(bank.id, bank.name); // 刪除主庫
+                        };
+                        controls.appendChild(deleteBtn);
+                    }
+                    
+                    item.innerHTML = `<span class="font-medium text-gray-800">${bank.name}</span>`; // FIX: Simplified display
+                    item.appendChild(controls);
+
+                    masterBankList.appendChild(item);
+                });
+            }
+
+            // 2. Render Error Banks
+            if (errorBanks.length === 0) {
+                errorBankList.innerHTML = '<p class="text-gray-500">無錯題紀錄。</p>'; // FIX: Translated text
+            } else {
+                errorBanks.forEach(bank => {
+                    const baseId = getBaseBankId(bank.id);
+                    const masterBank = masterBanks.find(m => m.id === baseId);
+                    
+                    // 修正名稱顯示: [主庫名] - [日期/時間]
+                    let displayName = `${masterBank ? masterBank.name : baseId} - `;
+                    // 嘗試從 ID 提取時間戳
+                    const timestampMatch = bank.id.match(/-(\d{8}-\d{6})$/);
+                    if (timestampMatch) {
+                        const ts = timestampMatch[1];
+                        displayName += `記錄 ${ts.substring(0, 4)}/${ts.substring(4, 6)}/${ts.substring(6, 8)} ${ts.substring(9, 11)}:${ts.substring(11, 13)}`; // FIX: Translated text
+                    } else {
+                        displayName += '未知記錄'; // FIX: Translated text
+                    }
+
+                    const item = document.createElement('div');
+                    item.className = 'flex justify-between items-center p-2 rounded-md bg-red-50 hover:bg-red-100 transition duration-150 cursor-pointer border border-red-200'; // FIX: Simplified red highlight
+                    
+                    const controls = document.createElement('div');
+                    controls.className = 'flex items-center space-x-2';
+                    
+                    // START REVIEW Button
+                    const reviewBtn = document.createElement('button');
+                    reviewBtn.className = 'text-sm bg-red-500 text-white py-1 px-3 rounded-md hover:bg-red-600'; // FIX: Flat red button
+                    reviewBtn.textContent = '開始複習'; // FIX: Translated text
+                    reviewBtn.onclick = () => window.loadSelectedErrorBank(bank.id, displayName);
+                    controls.appendChild(reviewBtn);
+                    
+                    // DELETE LOG Button (NEW)
+                    const deleteLogBtn = document.createElement('button');
+                    deleteLogBtn.className = 'text-sm bg-gray-300 text-gray-700 py-1 px-3 rounded-md hover:bg-gray-400'; // FIX: Flat gray button
+                    deleteLogBtn.textContent = '清除記錄'; // FIX: Translated text
+                    deleteLogBtn.onclick = (e) => {
+                         e.stopPropagation();
+                         window.deleteLog(bank.id, displayName); // 刪除單個 Log
+                    };
+                    controls.appendChild(deleteLogBtn);
+
+
+                    item.innerHTML = `<span class="font-medium text-red-700">${displayName}</span>`; // FIX: Simplified display
+                    item.appendChild(controls);
+                    errorBankList.appendChild(item);
+                });
+            }
+            
+            // 3. Update Continue Button
+            const hasActiveBank = currentBankId !== 'default_bank' || (hasMasterBanks && qaPairs.length > 0);
+            
+            if (hasActiveBank) {
+                continueBankButton.disabled = false;
+                // 偵錯修正: 確保顯示名稱不會因為錯誤 Bank 的名稱長度而截斷
+                const name = isErrorBankActive ? currentBankName : currentBankName; 
+                
+                continueBankButton.textContent = `繼續編輯/測驗: ${name}`;
+            } else {
+                continueBankButton.disabled = true;
+                continueBankButton.textContent = '請先建立或載入題庫';
+            }
+        }
+        
+        /**
+         * 刪除單個錯題記錄
+         */
+        window.deleteLog = async function(logId, logName) {
+            managerFeedback.classList.add('hidden');
+            
+            if (!await showConfirmation(`[ 確認刪除 ] 您確定要永久清除這份錯題紀錄嗎: ${logName}?`)) { // FIX: Translated text
+                return;
+            }
+
+            try {
+                // 1. 刪除 Log 文件
+                const docRef = getBankDocRef(logId);
+                await deleteDoc(docRef);
+                console.log(`[STORAGE] Deleted error log document: ${logId}`);
+
+                // 2. 從 metadata 中移除
+                allAvailableBanks = allAvailableBanks.filter(b => b.id !== logId);
+                await saveBankMetadata();
+                
+                // 3. 更新 UI
+                managerFeedback.innerHTML = `[ 成功 ] 錯題紀錄 '${logName}' 已清除。`; // FIX: Translated text
+                managerFeedback.classList.remove('hidden');
+                
+                // 4. 檢查當前活動題庫
+                if (currentBankId === logId) {
+                    currentBankId = 'default_bank';
+                    currentBankName = '預設題庫';
+                    isErrorBankActive = false;
+                    qaPairs = [];
+                    window.addQAPair(true);
+                }
+
+                renderBankList();
+
+            } catch (e) {
+                console.error("[STORAGE ERROR] Failed to delete error log:", e);
+                managerFeedback.innerHTML = `[ 錯誤 ] 無法清除錯題紀錄 '${logName}'。請查看控制台。`; // FIX: Translated text
+                managerFeedback.classList.remove('hidden');
+            }
+        }
+
+
+        /**
+         * 刪除主題庫及其相關的錯題庫
+         * @param {string} bankId - 要刪除的主題庫 ID
+         * @param {string} bankName - 要刪除的主題庫名稱
+         */
+        window.deleteBank = async function(bankId, bankName) {
+            managerFeedback.classList.add('hidden');
+            
+            if (bankId === 'default_bank') {
+                managerFeedback.innerHTML = `[ 錯誤 ] 無法刪除預設題庫。`; // FIX: Translated text
+                managerFeedback.classList.remove('hidden');
+                return;
+            }
+
+            // Custom confirmation dialog (replacing native alert/confirm)
+            if (!await showConfirmation(`[ 確認刪除 ] 您確定要永久刪除主題題庫 "${bankName}" 嗎？所有相關的錯題紀錄也將一併被清除。`)) { // FIX: Translated text
+                return;
+            }
+
+            try {
+                // 1. 刪除主題庫文件
+                const mainDocRef = getBankDocRef(bankId);
+                await deleteDoc(mainDocRef);
+                console.log(`[STORAGE] Deleted main bank document: ${bankId}`);
+
+                // 2. 刪除所有相關的錯題庫文件
+                const logsToDelete = allAvailableBanks.filter(b => isErrorBank(b.id) && getBaseBankId(b.id) === bankId);
+                for (const log of logsToDelete) {
+                    const logDocRef = getBankDocRef(log.id);
+                    await deleteDoc(logDocRef).catch(e => console.warn(`[STORAGE] Error deleting associated log (may not exist): ${log.id}`, e));
+                }
+                console.log(`[STORAGE] Deleted ${logsToDelete.length} associated error log(s).`);
+
+                // 3. 從 metadata 中移除
+                allAvailableBanks = allAvailableBanks.filter(b => b.id !== bankId && !isErrorBank(b.id) || getBaseBankId(b.id) !== bankId);
+                await saveBankMetadata();
+                
+                // 4. 更新 UI
+                managerFeedback.innerHTML = `[ 成功 ] 主題題庫 "${bankName}" 及其所有紀錄已清除。`; // FIX: Translated text
+                managerFeedback.classList.remove('hidden');
+                
+                // 5. 檢查當前活動題庫是否被刪除
+                if (currentBankId === bankId || isErrorBank(currentBankId) && getBaseBankId(currentBankId) === bankId) {
+                    currentBankId = 'default_bank';
+                    currentBankName = '預設題庫';
+                    isErrorBankActive = false;
+                    qaPairs = [];
+                    window.addQAPair(true);
+                }
+
+                renderBankList();
+
+            } catch (e) {
+                console.error("[STORAGE ERROR] Failed to delete bank:", e);
+                managerFeedback.innerHTML = `[ 錯誤 ] 無法刪除主題題庫 "${bankName}"。請查看控制台。`; // FIX: Translated text
+                managerFeedback.classList.remove('hidden');
+            }
+        }
+        
+        /**
+         * 自定義確認對話框 (取代 alert/confirm)
+         * @param {string} message 
+         * @returns {Promise<boolean>}
+         */
+        async function showConfirmation(message) {
+            const confirmed = window.confirm(message); // 警告: 由於限制，這裡仍需依賴 window.confirm
+            return confirmed;
+        }
+
+
+        // NEW: Load Error Bank Function
+        window.loadSelectedErrorBank = function(bankId, bankName) {
+            // Check if bank has pairs before loading (optional optimization)
+            loadQuizBank(bankId, bankName, true);
+        }
+
+        window.loadSelectedBank = function(bankId, bankName) {
+            // Load as a normal bank (not an error bank)
+            loadQuizBank(bankId, bankName, false);
+        }
+        
+        window.createNewBank = async function() {
+            const name = newBankNameInput.value.trim();
+            if (name === '') return;
+            const id = slugify(name);
+
+            // Check if ID already exists (main bank only)
+            if (allAvailableBanks.some(bank => bank.id === id)) {
+                newBankNameInput.value = '';
+                newBankNameInput.placeholder = '名稱已存在! 輸入新名稱。'; // FIX: Translated text
+                managerFeedback.innerHTML = `[ 錯誤 ] 題庫 ID '${id}' 已存在。`; // FIX: Translated text
+                managerFeedback.classList.remove('hidden');
+                return;
+            }
+
+            // Add main bank to metadata
+            allAvailableBanks.push({ id: id, name: name, isError: false });
+            await saveBankMetadata(); 
+            
+            // Activate the new main bank
+            loadQuizBank(id, name, false);
+            newBankNameInput.value = '';
+            renderBankList();
+        }
+
+        newBankNameInput.oninput = function() {
+            createBankButton.disabled = newBankNameInput.value.trim().length < 1;
+        }
+
+        window.showBankManager = function() {
+            quizSection.classList.add('hidden');
+            setupSection.classList.add('hidden');
+            resultSection.classList.add('hidden');
+            bankManagerSection.classList.remove('hidden');
+            window.loadBankNames(); 
+            
+            // 偵錯修正: 確保顯示名稱不會因為錯誤 Bank 的名稱長度而截斷
+            const name = isErrorBankActive ? currentBankName : currentBankName;
+
+            currentBankDisplay.innerHTML = `當前題庫: <span class="font-bold text-gray-900">${name}</span>`; // FIX: Simplified classes
+            
+            // Re-check button status based on current state
+            const hasActiveBank = currentBankId !== 'default_bank' || (allAvailableBanks.length > 0 && !allAvailableBanks.every(b => isErrorBank(b.id)));
+            
+            if (hasActiveBank) {
+                continueBankButton.disabled = false;
+                
+                const currentBankDisplayName = currentBankName.includes('記錄') ? currentBankName : name;
+                
+                continueBankButton.textContent = `繼續編輯/測驗: ${currentBankDisplayName}`;
+            } else {
+                continueBankButton.disabled = true;
+                continueBankButton.textContent = '請先建立或載入題庫';
+            }
+        }
+
+        window.hideBankManager = function() {
+            bankManagerSection.classList.add('hidden');
+            setupSection.classList.remove('hidden');
+        }
+
+        window.continueBank = function() {
+             window.hideBankManager();
+        }
+
+
+        // --- UI & GAME LOGIC (Simplified/Adapted) ---
+
+        /**
+         * 檢查 Q&A 列表的有效性並啟用/禁用開始按鈕
+         */
+        window.checkStartButton = function() { 
+            const validCount = qaPairs.filter(pair =>
+                pair.question.trim().length > 0 && pair.answer.trim().length > 0
+            ).length;
+
+            if (validCount > 0) {
+                startButton.disabled = false;
+                qaCountMessage.classList.add('hidden');
+            } else {
+                startButton.disabled = true;
+                qaCountMessage.classList.remove('hidden');
+            }
+            
+            // Disable Q&A editing controls if in Error Bank Mode
+            const controls = document.querySelectorAll('.qa-question, .qa-answer, #add-qa-button, .button-danger');
+            controls.forEach(control => {
+                if (isErrorBankActive) {
+                    control.disabled = true;
+                } else {
+                    if (control.classList.contains('qa-question') || control.classList.contains('qa-answer')) {
+                         control.disabled = false;
+                    } 
+                }
+            });
+            // Hiding the main Add button if in Error Bank (as it's read-only)
+            document.querySelector('button[onclick="addQAPair()"]').classList.toggle('hidden', isErrorBankActive);
+        }
+
+        /**
+         * 創建並添加一個新的 Q&A 輸入卡片到 DOM
+         * @param {boolean} skipSave - 是否跳過 debounceSave
+         * @returns {HTMLElement | undefined} - 返回新創建的卡片元素，或在錯題庫模式下返回 undefined
+         */
+        window.addQAPair = function(skipSave = false) {
+            
+            // 這裡的邏輯是: 如果是 ErrorBank 且不是初始化(skipSave=true)，則不應允許新增。
+            if (isErrorBankActive && !skipSave) return; // 不允許手動新增
+
+            const index = qaPairs.length;
+            qaPairs.push({ question: '', answer: '' });
+
+            const card = document.createElement('div');
+            card.id = `qa-card-${index}`;
+            card.className = 'input-card p-4 rounded-lg shadow-sm space-y-3 relative';
+
+            // Check button disable status here to ensure it's set correctly
+            const disableAttr = isErrorBankActive ? 'disabled' : '';
+
+            card.innerHTML = `
+                <div class="absolute top-2 right-2">
+                    <button onclick="removeQAPair(event, ${index})"
+                        class="text-sm bg-gray-300 text-gray-700 p-1 rounded-full hover:bg-gray-400 transition duration-150"
+                        title="移除此組題目" ${disableAttr}>
+                        <!-- SVG icon for delete -->
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 fill-current" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 9a1 1 0 012 0v6a1 1 0 11-2 0V9zm6 0a1 1 0 012 0v6a1 1 0 11-2 0V9z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+                </div>
+                <label class="block text-sm font-medium text-gray-600">問題 ${index + 1}:</label>
+                <textarea
+                    id="qa-question-${index}"
+                    class="qa-question w-full p-2 border rounded-md"
+                    rows="2"
+                    placeholder="輸入問題"
+                    oninput="updateQAPair(${index}, 'question', this.value); checkStartButton();" ${disableAttr}></textarea>
+
+                <label class="block text-sm font-medium text-gray-600">答案 ${index + 1}:</label>
+                <input
+                    type="text"
+                    id="qa-answer-${index}"
+                    class="qa-answer w-full p-2 border rounded-md"
+                    placeholder="輸入正確答案"
+                    oninput="updateQAPair(${index}, 'answer', this.value); checkStartButton();" ${disableAttr}>
+            `; // FIX: Translated text/placeholders, simplified button
+
+            qaList.appendChild(card);
+            window.checkStartButton();
+            if (!skipSave) debounceSave(); 
+            return card;
+        }
+
+        window.updateQAPair = function(index, field, value) {
+            if (qaPairs[index] && !isErrorBankActive) {
+                qaPairs[index][field] = value;
+                debounceSave();
+            }
+        }
+
+        window.removeQAPair = function(event, indexToRemove) { // FIXED: Added event argument
+            event.stopPropagation(); // FIXED: Stop event propagation to prevent unintended actions (e.g. hovering/clicking container)
+            
+            if (isErrorBankActive) return;
+
+            const card = document.getElementById(`qa-card-${indexToRemove}`);
+            if (card) qaList.removeChild(card);
+
+            qaPairs = qaPairs.filter((_, index) => index !== indexToRemove);
+            renderQAList(); // Call renderQAList to rebuild and re-index correctly
+            window.checkStartButton();
+
+            if (qaPairs.length === 0) window.addQAPair();
+            debounceSave(); 
+        }
+
+        /**
+         * 重新渲染整個 Q&A 輸入列表，用於移除項目後更新索引
+         */
+        function renderQAList(isInitialLoad = false) {
+            qaList.innerHTML = '';
+            const tempPairs = [...qaPairs]; 
+            qaPairs = []; 
+            tempPairs.forEach((pair) => {
+                // Capture the newly created card returned by addQAPair
+                const newCard = window.addQAPair(true); 
+                
+                // **修復:** 檢查 newCard 是否為 undefined (如果 addQAPair 錯誤地返回了 undefined)
+                if (newCard) {
+                    const newIndex = qaPairs.length - 1;
+                    
+                    // Use querySelector on the specific card to find elements robustly
+                    const questionEl = newCard.querySelector('.qa-question');
+                    const answerEl = newCard.querySelector('.qa-answer');
+
+                    if (questionEl) questionEl.value = pair.question;
+                    if (answerEl) answerEl.value = pair.answer;
+
+                    qaPairs[newIndex] = pair; 
+                } else {
+                    // 如果 newCard 是 undefined，表示 addQAPair 在初始化時被錯誤禁止。
+                    // 這裡的 console.warn 是為了偵錯，但程式碼現在應該是穩定的。
+                    console.warn("renderQAList failed to create new card for pair, possible Error Bank issue.");
+                }
+            });
+            window.checkStartButton();
+            if (!isInitialLoad) {
+                debounceSave(); 
+            }
+        }
+
+        // --- QUIZ LOGIC (Simplified/Adapted) ---
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        window.startQuiz = function() {
+            const validQAPairs = qaPairs.filter(pair =>
+                pair.question.trim().length > 0 && pair.answer.trim().length > 0
+            );
+
+            if (validQAPairs.length === 0) {
+                qaCountMessage.classList.remove('hidden');
+                return;
+            }
+
+            quizQuestions = shuffle(validQAPairs);
+            currentQuestionIndex = 0;
+            score = 0;
+
+            setupSection.classList.add('hidden');
+            resultSection.classList.add('hidden');
+            quizSection.classList.remove('hidden');
+
+            window.displayQuestion();
+        }
+        
+        window.displayQuestion = function() {
+            const currentQA = quizQuestions[currentQuestionIndex];
+            
+            const progressText = document.getElementById('progress-text');
+            const questionText = document.getElementById('question-text');
+            const answerInput = document.getElementById('answer-input');
+            const feedbackArea = document.getElementById('feedback-area');
+            const quizButton = document.getElementById('quiz-button');
+            
+            progressText.textContent = `進度: ${currentQuestionIndex + 1}/${quizQuestions.length}`; // FIX: Translated text
+            questionText.textContent = currentQA.question;
+            answerInput.value = '';
+            answerInput.disabled = false;
+            answerInput.focus();
+            feedbackArea.innerHTML = '';
+            feedbackArea.className = 'min-h-12 text-center py-2 rounded-lg font-semibold transition duration-300 text-gray-900'; // FIX: Simplified classes
+            quizButton.textContent = '送出答案'; // FIX: Translated text
+            quizButton.onclick = window.submitAnswer;
+        }
+
+        window.handleEnter = function(event) {
+            const quizButton = document.getElementById('quiz-button');
+            if (event.key === 'Enter') {
+                event.preventDefault(); 
+                if (quizButton.textContent === '送出答案') { // FIX: Changed text check
+                    window.submitAnswer();
+                } else {
+                    window.nextQuestion();
+                }
+            }
+        }
+
+        window.submitAnswer = function() {
+            const answerInput = document.getElementById('answer-input');
+            const feedbackArea = document.getElementById('feedback-area');
+            const quizButton = document.getElementById('quiz-button');
+            
+            const userAnswer = answerInput.value.trim();
+            const currentQA = quizQuestions[currentQuestionIndex];
+            const correctAnswer = currentQA.answer.trim();
+
+            if (userAnswer === '') {
+                feedbackArea.innerHTML = `<span class="color-danger">請輸入答案！</span>`; // FIX: Translated text
+                feedbackArea.className = 'min-h-12 text-center py-2 rounded-lg font-semibold bg-yellow-100 transition duration-300';
+                return;
+            }
+
+            const isCorrect = userAnswer.toLowerCase() === correctAnswer.toLowerCase();
+            answerInput.disabled = true;
+            currentQA.userAnswer = userAnswer;
+            currentQA.isCorrect = isCorrect;
+
+            if (isCorrect) {
+                score++;
+                feedbackArea.innerHTML = `✔️ 答對了！`; // FIX: Translated text
+                // FIX: 使用 CSS 變數定義的成功背景
+                feedbackArea.className = 'min-h-12 text-center py-2 rounded-lg font-semibold bg-green-500 text-white transition duration-300';
+            } else {
+                feedbackArea.innerHTML = `❌ 答錯了！正確答案是: <span class="font-bold">${correctAnswer}</span>`; // FIX: Translated text
+                // FIX: 使用 CSS 變數定義的失敗背景
+                feedbackArea.className = 'min-h-12 text-center py-2 rounded-lg font-semibold bg-red-500 text-white transition duration-300';
+            }
+
+            const isLastQuestion = currentQuestionIndex === quizQuestions.length - 1;
+            quizButton.textContent = isLastQuestion ? '查看結果' : '下一題'; // FIX: Translated text
+            quizButton.onclick = isLastQuestion ? window.finishQuiz : window.nextQuestion;
+        }
+
+        window.nextQuestion = function() {
+            currentQuestionIndex++;
+            if (currentQuestionIndex < quizQuestions.length) {
+                window.displayQuestion();
+            } else {
+                window.finishQuiz();
+            }
+        }
+
+        window.startErrorBankQuiz = function() {
+            // 從 currentBankId 獲取基礎 ID (移除可能的 -error 後綴)
+            const baseId = getBaseBankId(currentBankId);
+            const errorBankId = getBankId(baseId, true); // NEW: 這裡不再使用這個簡單的 ID
+            
+            const masterBank = allAvailableBanks.find(b => b.id === baseId);
+            const errorBankName = masterBank ? `${masterBank.name} (錯題庫)` : '錯題庫';
+
+            // 載入錯題庫並立即開始測驗
+            loadQuizBank(errorBankId, errorBankName, true).then(() => {
+                if (qaPairs.length > 0) {
+                    window.startQuiz();
+                } else {
+                     // 載入空錯題庫時，loadQuizBank 內部的邏輯會處理跳轉和提醒
+                }
+            });
+        }
+
+        window.finishQuiz = function() {
+            const finalScore = document.getElementById('final-score');
+            const reviewList = document.getElementById('review-list');
+            
+            quizSection.classList.add('hidden');
+            resultSection.classList.remove('hidden');
+
+            finalScore.textContent = `${score}/${quizQuestions.length}`;
+
+            // 1. 收集本次答錯的題目
+            const incorrectPairs = quizQuestions
+                .filter(qa => !qa.isCorrect)
+                .map(qa => ({ question: qa.question, answer: qa.answer }));
+
+            // 2. 處理錯題庫
+            reviewMistakesButton.classList.add('hidden');
+            
+            // 獲取基礎 ID 
+            const baseId = getBaseBankId(currentBankId);
+            
+            // 修正: 錯題庫現在是獨立的，只有在有錯題時才儲存
+            if (incorrectPairs.length > 0) {
+                // 生成唯一的時間戳 ID
+                const now = new Date();
+                const ts = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}-${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
+                const errorBankId = `${baseId}-error-${ts}`;
+                
+                const masterBank = allAvailableBanks.find(b => b.id === baseId);
+                const errorBankName = masterBank ? `${masterBank.name} 記錄 ${ts}` : `記錄 ${ts}`;
+
+                // 儲存錯題 (這次不需要合併，因為 ID 是唯一的)
+                saveErrorBank(errorBankId, errorBankName, incorrectPairs).then(() => {
+                    // 只有在儲存成功且有錯題時，才顯示按鈕
+                    reviewMistakesButton.textContent = `複習錯題 (${incorrectPairs.length} 題錯誤)`; // FIX: Translated text
+                    reviewMistakesButton.classList.remove('hidden');
+                    reviewMistakesButton.onclick = () => loadSelectedErrorBank(errorBankId, errorBankName); // 載入本次新生成的 Log
+                }).catch((e) => {
+                    console.error("[CRITICAL ERROR] Failed to save Error Bank:", e);
+                    // 儲存失敗時，顯示一個無法複習的提示
+                    reviewMistakesButton.textContent = `錯誤: 無法儲存錯題紀錄。`; // FIX: Translated text
+                    reviewMistakesButton.classList.add('button-error-review');
+                    reviewMistakesButton.classList.remove('hidden');
+                    reviewMistakesButton.onclick = window.showBankManager;
+                });
+            } else if (isErrorBankActive && incorrectPairs.length === 0) {
+                 // 如果在錯題庫模式下全部答對
+                 reviewMistakesButton.classList.add('hidden');
+            }
+
+
+            // 3. 產生答案回顧列表
+            reviewList.innerHTML = '';
+            quizQuestions.forEach((qa, index) => {
+                const reviewItem = document.createElement('div');
+                const resultIcon = qa.isCorrect ? '✅' : '❌';
+
+                // FIX: 使用 CSS 變數定義的成功/失敗回顧背景
+                reviewItem.className = `p-3 rounded-lg border ${qa.isCorrect ? 'border-green-300 bg-green-50' : 'border-red-300 bg-red-50'}`;
+                
+                // FIX: 移除 Tailwind 顏色類別，讓 CSS 樣式接管
+                const userAnswerClass = qa.isCorrect ? 'color-success' : 'color-danger';
+                
+                reviewItem.innerHTML = `
+                    <p class="font-bold text-gray-800">${index + 1}. ${qa.question}</p>
+                    <p class="text-sm mt-1 text-gray-600">您的輸入: <span class="font-medium ${userAnswerClass}">${qa.userAnswer}</span></p>
+                    <p class="text-sm ${userAnswerClass}">結果: ${resultIcon} ${qa.isCorrect ? '正確無誤' : `正確答案: ${qa.answer}`}</p>
+                `; // FIX: Translated text, simplified classes
+                reviewList.appendChild(reviewItem);
+            });
+        }
+        
+        async function saveErrorBank(bankId, bankName, newErrorPairs) {
+            const docRef = getBankDocRef(bankId);
+            
+            try {
+                // Log the actual data being saved for debugging
+                console.log(`[SAVE PAYLOAD] Saving ${newErrorPairs.length} items to Doc ID: ${bankId}`);
+                
+                // 修正: 儲存時不再讀取和合併，直接儲存當前的錯誤列表 (因為 ID 是唯一的)
+                await setDoc(docRef, {
+                    qaPairs: JSON.stringify(newErrorPairs), 
+                    name: bankName,
+                    updatedAt: new Date().toISOString(),
+                    isErrorBank: true // 保持標記
+                }, { merge: false }); // 覆蓋寫入，因為這是新的 Log
+                console.log(`[STORAGE] Error Log '${bankName}' saved successfully.`);
+
+                // 確保錯題庫名稱被儲存到 metadata 中
+                if (!allAvailableBanks.some(b => b.id === bankId)) {
+                    allAvailableBanks.push({ id: bankId, name: bankName });
+                    await saveBankMetadata();
+                    // FIXED: Changed loadBankNames() to window.loadBankNames()
+                    // NEW: 立即重新渲染 Bank Manager 以顯示新的 Log
+                    window.loadBankNames(); 
+                }
+            } catch(e) {
+                console.error("[STORAGE ERROR] Error saving Error Log:", e);
+                throw e; // Rethrow the error so finishQuiz can catch it
+            }
+        }
+        
+        // 啟動 Firebase
+        window.onload = function() {
+            setupFirebase();
+            newBankNameInput.addEventListener('input', () => {
+                createBankButton.disabled = newBankNameInput.value.trim().length < 1;
+            });
+        };
+    </script>
+</body>
+</html>
